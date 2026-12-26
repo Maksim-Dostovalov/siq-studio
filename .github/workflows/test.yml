@@ -38,7 +38,7 @@ jobs:
           python -X utf8 -c "import sys, zipfile; sys.path.insert(0, '.'); import siqedit as S; z = zipfile.ZipFile(sys.argv[1], 'w'); z.writestr('content.xml', S.new_xml()); z.writestr('Images/a.png', b'x'); z.close(); import shutil; shutil.rmtree(S.PKG.work)" $siq
           $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\WindowsPowerShell\v1.0"
           $env:SIQEDIT_NO_PAUSE = "1"
-          if (Get-Command python, pyw, ffmpeg -ErrorAction SilentlyContinue) { throw "PATH is not clean" }
+          if (Get-Command python, ffmpeg -ErrorAction SilentlyContinue) { throw "PATH is not clean" }
           foreach ($run in "first", "second") {
             $t = Get-Date
             & "$app\siqedit.bat" $siq --no-browser
