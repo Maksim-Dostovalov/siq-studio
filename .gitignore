@@ -1,0 +1,6 @@
+__pycache__/
+*.siq
+*.siq.bak
+/ffmpeg/
+ffmpeg.exe
+ffprobe.exe

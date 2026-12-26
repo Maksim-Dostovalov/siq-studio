@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""SIQ Studio — редактор пакетов SIGame (.siq) для Linux.
+"""SIQ Studio — редактор пакетов SIGame (.siq) для Linux и Windows.
 
 Локальный сервер на 127.0.0.1 + интерфейс в браузере. Только стандартная библиотека Python;
-для сжатия и выравнивания громкости используется ffmpeg, для диалогов выбора файла — kdialog.
-Запуск: siqedit [файл.siq]
+для обработки видео, звука и картинок нужен ffmpeg. Диалоги выбора файла: kdialog, zenity или tkinter.
+Запуск: python siqedit.py [файл.siq] [--no-browser]
 """
-import sys, os, json, zipfile, hashlib, shutil, tempfile, threading, time, secrets, subprocess
+import sys, os, json, zipfile, hashlib, shutil, tempfile, threading, time, secrets, signal, subprocess
 import urllib.parse, re, uuid, datetime, mimetypes, webbrowser
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
@@ -16,7 +16,23 @@ NS = "https://github.com/VladimirKhil/SI/blob/master/assets/siq_5.xsd"
 ZIP_SAFE = ";/?:@&=+$,#-_.!~*'()"
 TOKEN = secrets.token_urlsafe(16)
 LOCK = threading.RLock()
-last_ping = time.monotonic()
+WINDOWS = os.name == "nt"
+# не полагаемся на системную таблицу типов: в Windows она берётся из реестра и бывает неполной
+MIME = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp",
+        ".avif": "image/avif", ".bmp": "image/bmp", ".svg": "image/svg+xml", ".mp3": "audio/mpeg", ".ogg": "audio/ogg",
+        ".opus": "audio/ogg", ".wav": "audio/wav", ".m4a": "audio/mp4", ".aac": "audio/aac", ".flac": "audio/flac",
+        ".mp4": "video/mp4", ".m4v": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktime", ".mkv": "video/x-matroska",
+        ".html": "text/html", ".htm": "text/html"}
+pinged = threading.Event()
+
+
+def work_root():
+    """Каталог для распакованных медиафайлов. В Linux это ~/.cache, потому что /tmp часто лежит в памяти."""
+    if WINDOWS:
+        return tempfile.gettempdir()
+    d = os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache")
+    os.makedirs(d, exist_ok=True)
+    return d
 
 
 def new_xml():
@@ -30,7 +46,7 @@ def new_xml():
 
 class Package:
     def __init__(self):
-        self.work = tempfile.mkdtemp(prefix="siqedit-", dir=os.path.expanduser("~/.cache"))
+        self.work = tempfile.mkdtemp(prefix="siqedit-", dir=work_root())
         self.counter = 0
         self.path = None
         self.xml = new_xml()
@@ -86,6 +102,12 @@ class Package:
             self.hash_cache[key] = h.hexdigest().upper()
         return self.hash_cache[key]
 
+    def replace_file(self, m, new):
+        """Подменяет файл новым. Старый удаляется, если его не держит открытым браузер (в Windows это мешает удалению)."""
+        old, m["file"] = m["file"], new
+        try: os.remove(old)
+        except OSError: pass   # уйдёт вместе с рабочим каталогом
+
     def media_list(self):
         return [{"cat": c, "name": n, "size": os.path.getsize(m["file"])} for (c, n), m in sorted(self.media.items())]
 
@@ -122,14 +144,19 @@ class Package:
             shutil.copy2(path, path + ".bak")
         self.backed_up.add(path)
         tmp = path + ".tmp"
-        with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED, allowZip64=True) as z:
-            z.writestr("content.xml", b"\xef\xbb\xbf" + xml.encode("utf-8"))
-            for (c, n), m in sorted(self.media.items()):
-                zn = m["zipname"] or f"{c}/{urllib.parse.quote(n, safe=ZIP_SAFE)}"
-                z.write(m["file"], zn, compress_type=zipfile.ZIP_STORED)
-            for zn, f in self.extra.items():
-                z.write(f, zn)
-        os.replace(tmp, path)
+        try:
+            with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED, allowZip64=True) as z:
+                z.writestr("content.xml", b"\xef\xbb\xbf" + xml.encode("utf-8"))
+                for (c, n), m in sorted(self.media.items()):
+                    zn = m["zipname"] or f"{c}/{urllib.parse.quote(n, safe=ZIP_SAFE)}"
+                    z.write(m["file"], zn, compress_type=zipfile.ZIP_STORED)
+                for zn, f in self.extra.items():
+                    z.write(f, zn)
+            os.replace(tmp, path)
+        except BaseException:
+            try: os.remove(tmp)
+            except OSError: pass
+            raise
         self.xml, self.path = xml, path
         return os.path.getsize(path)
 
@@ -137,24 +164,91 @@ class Package:
 PKG = Package()
 
 
-def kdialog(*args):
-    try:
-        r = subprocess.run(["kdialog", *args], capture_output=True, text=True)
-        return r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else None
-    except FileNotFoundError:
-        return None
+def run(cmd):
+    """Запуск внешней программы без мелькающего окна консоли в Windows."""
+    return subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8", errors="replace",
+                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+
+
+def documents_dir():
+    d = None
+    if WINDOWS:
+        try:
+            import winreg
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders") as k:
+                d = os.path.expandvars(winreg.QueryValueEx(k, "Personal")[0])
+        except OSError:
+            d = os.path.expanduser("~/Documents")
+    elif shutil.which("xdg-user-dir"):
+        d = run(["xdg-user-dir", "DOCUMENTS"]).stdout.strip()
+    d = d if d and os.path.isdir(d) else os.path.expanduser("~")
+    sub = os.path.join(d, "SIGame")
+    return sub if os.path.isdir(sub) else d
+
+
+TK_DIALOG = """
+import sys, tkinter
+from tkinter import filedialog
+mode, title, folder, name = sys.argv[1:5]
+root = tkinter.Tk(); root.withdraw(); root.attributes("-topmost", True); root.update()
+opts = dict(parent=root, title=title, initialdir=folder, filetypes=[("SIGame", "*.siq")])
+if mode == "save":
+    path = filedialog.asksaveasfilename(initialfile=name, defaultextension=".siq", **opts)
+else:
+    path = filedialog.askopenfilename(**opts)
+sys.stdout.write(path or "")
+"""
+
+
+def ask_file(save, folder, name=""):
+    """Системный диалог открытия или сохранения. Возвращает путь или None, если выбор отменён."""
+    title = "Сохранить пакет" if save else "Открыть пакет"
+    if not WINDOWS and shutil.which("kdialog"):
+        r = run(["kdialog", "--title", title, "--getsavefilename" if save else "--getopenfilename",
+                 os.path.join(folder, name) if save else folder, "Пакеты SIGame (*.siq)"])
+    elif not WINDOWS and shutil.which("zenity"):
+        r = run(["zenity", "--file-selection", "--title", title, "--filename", os.path.join(folder, name),
+                 "--file-filter", "Пакеты SIGame | *.siq", *(["--save"] if save else [])])
+    else:
+        r = run([sys.executable, "-X", "utf8", "-c", TK_DIALOG, "save" if save else "open", title, folder, name])
+        if r.returncode != 0:
+            raise RuntimeError("не удалось показать окно выбора файла: нужен kdialog, zenity или модуль tkinter для Python")
+    path = r.stdout.strip("\r\n")
+    return os.path.normpath(path) if r.returncode == 0 and path else None
+
+
+def show_error(text):
+    if WINDOWS:
+        import ctypes
+        ctypes.windll.user32.MessageBoxW(None, text, "SIQ Studio", 0x10)
+    elif shutil.which("kdialog"):
+        run(["kdialog", "--error", text])
+    elif shutil.which("zenity"):
+        run(["zenity", "--error", "--no-markup", "--text", text])
+
+
+def tool(name):
+    """ffmpeg и ffprobe ищутся рядом с программой, затем в PATH."""
+    exe = name + (".exe" if WINDOWS else "")
+    for d in (HERE, os.path.join(HERE, "ffmpeg", "bin")):
+        if os.path.isfile(os.path.join(d, exe)):
+            return os.path.join(d, exe)
+    found = shutil.which(name)
+    if not found:
+        raise RuntimeError(f"не найден {name}. Установите ffmpeg (как это сделать, написано в README) и перезапустите SIQ Studio")
+    return found
 
 
 def ffmpeg(args):
-    r = subprocess.run(["ffmpeg", "-v", "error", "-y", *args], capture_output=True, text=True)
+    r = run([tool("ffmpeg"), "-v", "error", "-y", *args])
     if r.returncode != 0:
         raise RuntimeError("ffmpeg: " + r.stderr.strip()[-300:])
 
 
 def compress(cat, name):
     m = PKG.media[(cat, name)]
-    src = m["file"]; ext = os.path.splitext(src)[1] or os.path.splitext(name)[1]
-    out = src + ".new" + ext
+    src = m["file"]; ext = os.path.splitext(name)[1]
+    out = PKG._slot(name)
     before = os.path.getsize(src)
     best = None
     try:
@@ -177,16 +271,16 @@ def compress(cat, name):
                 best = os.path.getsize(out)
                 if best <= LIMITS["Audio"]: break
         if best and best < before:
-            os.replace(out, src)
+            PKG.replace_file(m, out)
         return {"before": before, "after": min(before, best or before)}
     finally:
-        if os.path.exists(out): os.remove(out)
+        if m["file"] != out and os.path.exists(out): os.remove(out)
 
 
 def probe(cat, name):
     f = PKG.media[(cat, name)]["file"]
-    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
-                        "-of", "csv=p=0:s=x", f], capture_output=True, text=True)
+    r = run([tool("ffprobe"), "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
+                        "-of", "csv=p=0:s=x", f])
     m = re.match(r"(\d+)x(\d+)", r.stdout.strip())
     return {"width": int(m.group(1)), "height": int(m.group(2)), "size": os.path.getsize(f)} if m else {"width": 0, "height": 0, "size": os.path.getsize(f)}
 
@@ -194,8 +288,8 @@ def probe(cat, name):
 def resize(cat, name, target, quality="normal"):
     """Уменьшает высоту видео или длинную сторону картинки до target пикселей. Файл заменяется всегда."""
     m = PKG.media[(cat, name)]
-    src = m["file"]; ext = os.path.splitext(src)[1] or os.path.splitext(name)[1]
-    out = src + ".new" + ext
+    src = m["file"]; ext = os.path.splitext(name)[1]
+    out = PKG._slot(name)
     target = max(64, min(4320, int(target)))
     before = os.path.getsize(src)
     try:
@@ -209,11 +303,11 @@ def resize(cat, name, target, quality="normal"):
                     "-frames:v", "1", *extra, out])
         else:
             raise ValueError("разрешение меняется только у видео и изображений")
-        os.replace(out, src)
+        PKG.replace_file(m, out)
         res = probe(cat, name); res["before"] = before
         return res
     finally:
-        if os.path.exists(out): os.remove(out)
+        if m["file"] != out and os.path.exists(out): os.remove(out)
 
 
 def cut(cat, name, start, end, suffix):
@@ -243,18 +337,18 @@ def cut(cat, name, start, end, suffix):
 
 def normalize(cat, name):
     m = PKG.media[(cat, name)]
-    src = m["file"]; ext = os.path.splitext(src)[1] or os.path.splitext(name)[1]
-    out = src + ".new" + ext
+    src = m["file"]; ext = os.path.splitext(name)[1]
+    out = PKG._slot(name)
     af = "loudnorm=I=-14:TP=-1.5:LRA=11"
     try:
         if cat == "Video":
             ffmpeg(["-i", src, "-c:v", "copy", "-af", af, "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-movflags", "+faststart", out])
         else:
             ffmpeg(["-i", src, "-vn", "-af", af, "-ar", "44100", "-b:a", "160k", out])
-        os.replace(out, src)
-        return {"size": os.path.getsize(src)}
+        PKG.replace_file(m, out)
+        return {"size": os.path.getsize(out)}
     finally:
-        if os.path.exists(out): os.remove(out)
+        if m["file"] != out and os.path.exists(out): os.remove(out)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -314,7 +408,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_header("Content-Length", "0"); self.end_headers(); return
             code = 206
         self.send_response(code)
-        self.send_header("Content-Type", mimetypes.guess_type(name)[0] or "application/octet-stream")
+        self.send_header("Content-Type", MIME.get(os.path.splitext(name)[1].lower()) or mimetypes.guess_type(name)[0] or "application/octet-stream")
         self.send_header("Accept-Ranges", "bytes")
         self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Length", str(end - start + 1))
@@ -327,11 +421,10 @@ class Handler(BaseHTTPRequestHandler):
                     chunk = fh.read(min(1 << 18, left))
                     if not chunk: break
                     self.wfile.write(chunk); left -= len(chunk)
-        except (BrokenPipeError, ConnectionResetError):
+        except ConnectionError:
             pass
 
     def do_POST(self):
-        global last_ping
         path, q = self.route()
         if path is None: return
         length = int(self.headers.get("Content-Length") or 0)
@@ -344,22 +437,21 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_json({"name": name, "media": PKG.media_list()})
             data = json.loads(self.rfile.read(length) or b"{}")
             if path == "api/ping":
-                last_ping = time.monotonic()
+                pinged.set()
                 return self.send_json({"ok": True})
             with LOCK:
                 if path == "api/save":
                     target = PKG.path
                     if data.get("saveAs") or not target:
-                        start = target or os.path.expanduser("~/Документы/SIGame/" + (data.get("suggest") or "Новый пакет") + ".siq")
-                        target = kdialog("--title", "Сохранить пакет", "--getsavefilename", start, "Пакеты SIGame (*.siq)")
+                        name = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", data.get("suggest") or "Новый пакет").strip(" .") + ".siq"
+                        folder, name = os.path.split(target) if target else (documents_dir(), name)
+                        target = ask_file(True, folder, name)
                         if not target: return self.send_json({"cancelled": True})
                         if not target.lower().endswith(".siq"): target += ".siq"
                     size = PKG.save(data["xml"], target)
                     return self.send_json({"path": PKG.path, "size": size, "xml": PKG.xml})
                 if path == "api/open":
-                    p = data.get("path") or kdialog("--title", "Открыть пакет", "--getopenfilename",
-                                                    os.path.dirname(PKG.path or os.path.expanduser("~/Документы/SIGame/x")),
-                                                    "Пакеты SIGame (*.siq)")
+                    p = data.get("path") or ask_file(False, os.path.dirname(PKG.path) if PKG.path else documents_dir())
                     if not p: return self.send_json({"cancelled": True})
                     PKG.load(p)
                     return self.send_json(PKG.state())
@@ -396,32 +488,35 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"error": f"{e}"}, 500)
 
 
-def watchdog(server):
+def watchdog():
+    """Завершает программу через 10 минут после закрытия вкладки. Время сна компьютера не считается."""
+    idle = 0
     while True:
         time.sleep(15)
-        if time.monotonic() - last_ping > 600:
+        idle = 0 if pinged.is_set() else idle + 15
+        pinged.clear()
+        if idle > 600:
             shutil.rmtree(PKG.work, ignore_errors=True)
             os._exit(0)
 
 
 def main():
-    global last_ping
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     if args:
         try:
             PKG.load(args[0])
         except Exception as e:
             print(f"Не удалось открыть {args[0]}: {e}", file=sys.stderr)
-            kdialog("--error", f"Не удалось открыть пакет:\n{e}")
+            show_error(f"Не удалось открыть пакет:\n{e}")
             shutil.rmtree(PKG.work, ignore_errors=True)
             sys.exit(1)
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     url = f"http://127.0.0.1:{server.server_address[1]}/{TOKEN}/"
     print(url, flush=True)
-    last_ping = time.monotonic()
-    threading.Thread(target=watchdog, args=(server,), daemon=True).start()
+    threading.Thread(target=watchdog, daemon=True).start()
     if "--no-browser" not in sys.argv:
         webbrowser.open(url)
+    signal.signal(signal.SIGTERM, signal.default_int_handler)   # при выходе из системы тоже убираем временные файлы
     try:
         server.serve_forever()
     except KeyboardInterrupt:
