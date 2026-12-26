@@ -120,6 +120,30 @@ class Tests(unittest.TestCase):
         self.assertEqual(r.stdout, "C:/Пакеты/ё.siq")
         compile(S.TK_DIALOG, "dialog", "exec")
 
+    @unittest.skipUnless(S.WINDOWS, "только Windows")
+    def test_windows_dialog(self):
+        """Настоящее окно выбора файла: тест сам нажимает в нём «ОК» или «Отмена»."""
+        import ctypes, time
+        user32 = ctypes.WinDLL("user32"); user32.FindWindowW.restype = ctypes.c_void_p
+        user32.PostMessageW.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_size_t, ctypes.c_ssize_t]
+
+        def press(title, button):
+            end = time.time() + 20
+            while time.time() < end:
+                hwnd = user32.FindWindowW("#32770", title)
+                if hwnd:
+                    time.sleep(1.5); user32.PostMessageW(hwnd, 0x111, button, 0)
+                time.sleep(0.5)
+                if hwnd and not user32.FindWindowW("#32770", title): return
+
+        for save, title, name, button, want in ((True, "Сохранить пакет", "Новый пакет.siq", 1, "Новый пакет.siq"),
+                                                (False, "Открыть пакет", "", 2, None)):
+            with self.subTest(title=title):
+                t = threading.Thread(target=press, args=(title, button), daemon=True); t.start()
+                got = S.ask_file(save, self.dir, name); t.join()
+                self.assertEqual(got and os.path.basename(got), want)
+                if want: self.assertTrue(os.path.samefile(os.path.dirname(got), self.dir))
+
     def test_missing_ffmpeg(self):
         with mock.patch.object(S.shutil, "which", return_value=None), mock.patch.object(S.os.path, "isfile", return_value=False):
             self.assertIn("ffmpeg", self.post("compress", {"cat": "Audio", "name": "a.mp3"})["error"])

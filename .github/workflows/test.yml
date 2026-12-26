@@ -23,23 +23,39 @@ jobs:
       - if: runner.os == 'Windows'
         run: choco install ffmpeg -y --no-progress
       - run: python -m unittest discover -s tests -v
-      - name: siqedit.bat opens a package
-        if: runner.os == 'Windows'
+
+  # чистый запуск: в PATH нет ни Python, ни ffmpeg, всё должен скачать siqedit.bat
+  windows-first-start:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: siqedit.bat installs everything and opens a package
         shell: pwsh
         run: |
-          $dir = New-Item -ItemType Directory (Join-Path $env:RUNNER_TEMP "Мои пакеты")
-          $siq = Join-Path $dir "Пакет вопросов.siq"
+          $app = Join-Path $env:RUNNER_TEMP "SIQ Studio (тест)"
+          Copy-Item -Recurse . $app
+          $siq = Join-Path $env:RUNNER_TEMP "Пакет вопросов.siq"
           python -X utf8 -c "import sys, zipfile; sys.path.insert(0, '.'); import siqedit as S; z = zipfile.ZipFile(sys.argv[1], 'w'); z.writestr('content.xml', S.new_xml()); z.writestr('Images/a.png', b'x'); z.close(); import shutil; shutil.rmtree(S.PKG.work)" $siq
-          & .\siqedit.bat $siq --no-browser
-          $ok = $false
-          foreach ($i in 1..20) {
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\WindowsPowerShell\v1.0"
+          $env:SIQEDIT_NO_PAUSE = "1"
+          if (Get-Command python, pyw, ffmpeg -ErrorAction SilentlyContinue) { throw "PATH is not clean" }
+          foreach ($run in "first", "second") {
+            $t = Get-Date
+            & "$app\siqedit.bat" $siq --no-browser
+            $ok = $false
+            foreach ($i in 1..20) {
+              Start-Sleep 1
+              $p = Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -eq "$app\runtime\python\pythonw.exe" }
+              $port = $p | ForEach-Object { Get-NetTCPConnection -OwningProcess $_.ProcessId -State Listen -ErrorAction SilentlyContinue }
+              $media = Get-ChildItem ([IO.Path]::GetTempPath()) -Directory -Filter "siqedit-*" | Get-ChildItem -Filter "*.png"
+              if ($port -and $media) { $ok = $true; break }
+            }
+            $p | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+            if (-not $ok) { throw "$run start failed" }
+            "$run start: OK, $([int]((Get-Date) - $t).TotalSeconds) s"
             Start-Sleep 1
-            $p = Get-CimInstance Win32_Process | Where-Object { $_.Name -like "py*" -and $_.CommandLine -like "*siqedit.py*" }
-            $port = $p | ForEach-Object { Get-NetTCPConnection -OwningProcess $_.ProcessId -State Listen -ErrorAction SilentlyContinue }
-            $media = Get-ChildItem ([IO.Path]::GetTempPath()) -Directory -Filter "siqedit-*" | Get-ChildItem -Filter "*.png"
-            if ($port -and $media) { $ok = $true; break }
+            Get-ChildItem ([IO.Path]::GetTempPath()) -Directory -Filter "siqedit-*" | Remove-Item -Recurse -Force
           }
-          $p | Select-Object Name, CommandLine | Format-List
-          $p | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
-          if (-not $ok) { throw "siqedit.bat did not start the editor" }
-          "started, port $($port.LocalPort)"
+          Get-ChildItem "$app\runtime" -Recurse -Filter "ff*" | Select-Object Name, Length
+          & "$app\runtime\python\python.exe" "$app\tests\test_siqedit.py" -v
+          if ($LASTEXITCODE) { throw "tests failed with the downloaded runtime" }

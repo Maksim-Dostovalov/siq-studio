@@ -2,7 +2,7 @@
 """SIQ Studio — редактор пакетов SIGame (.siq) для Linux и Windows.
 
 Локальный сервер на 127.0.0.1 + интерфейс в браузере. Только стандартная библиотека Python;
-для обработки видео, звука и картинок нужен ffmpeg. Диалоги выбора файла: kdialog, zenity или tkinter.
+для обработки видео, звука и картинок нужен ffmpeg. Диалоги выбора файла: системный в Windows, kdialog, zenity или tkinter в Linux.
 Запуск: python siqedit.py [файл.siq] [--no-browser]
 """
 import sys, os, json, zipfile, hashlib, shutil, tempfile, threading, time, secrets, signal, subprocess
@@ -200,13 +200,52 @@ sys.stdout.write(path or "")
 """
 
 
+def win_ask_file(save, title, folder, name):
+    """Стандартное окно Windows через comdlg32, без tkinter."""
+    import ctypes
+    from ctypes import wintypes as w
+
+    class OPENFILENAME(ctypes.Structure):
+        _fields_ = [("lStructSize", w.DWORD), ("hwndOwner", w.HWND), ("hInstance", w.HINSTANCE), ("lpstrFilter", w.LPCWSTR),
+                    ("lpstrCustomFilter", w.LPWSTR), ("nMaxCustFilter", w.DWORD), ("nFilterIndex", w.DWORD), ("lpstrFile", w.LPWSTR),
+                    ("nMaxFile", w.DWORD), ("lpstrFileTitle", w.LPWSTR), ("nMaxFileTitle", w.DWORD), ("lpstrInitialDir", w.LPCWSTR),
+                    ("lpstrTitle", w.LPCWSTR), ("Flags", w.DWORD), ("nFileOffset", w.WORD), ("nFileExtension", w.WORD),
+                    ("lpstrDefExt", w.LPCWSTR), ("lCustData", w.LPARAM), ("lpfnHook", ctypes.c_void_p), ("lpTemplateName", w.LPCWSTR),
+                    ("pvReserved", ctypes.c_void_p), ("dwReserved", w.DWORD), ("FlagsEx", w.DWORD)]
+
+    user32, comdlg32, ole32 = ctypes.WinDLL("user32"), ctypes.WinDLL("comdlg32"), ctypes.WinDLL("ole32")
+    user32.CreateWindowExW.restype = w.HWND
+    user32.CreateWindowExW.argtypes = [w.DWORD, w.LPCWSTR, w.LPCWSTR, w.DWORD] + [ctypes.c_int] * 4 + [w.HWND, w.HMENU, w.HINSTANCE, w.LPVOID]
+    user32.DestroyWindow.argtypes = user32.SetForegroundWindow.argtypes = [w.HWND]
+    com = ole32.CoInitializeEx(None, 2) >= 0
+    # невидимый владелец «поверх всех окон», иначе диалог откроется позади браузера
+    owner = user32.CreateWindowExW(0x8 | 0x80, "STATIC", "SIQ Studio", 0x80000000, 0, 0, 0, 0, None, None, None, None)
+    try:
+        user32.SetForegroundWindow(owner)
+        buf = ctypes.create_unicode_buffer(name, 32768)
+        o = OPENFILENAME(lStructSize=ctypes.sizeof(OPENFILENAME), hwndOwner=owner, lpstrFilter="Пакеты SIGame (*.siq)\0*.siq\0Все файлы\0*.*\0",
+                         nFilterIndex=1, lpstrFile=ctypes.cast(buf, w.LPWSTR), nMaxFile=len(buf), lpstrInitialDir=folder, lpstrTitle=title,
+                         lpstrDefExt="siq", Flags=0x80000 | 0x8 | 0x4 | 0x800 | (0x2 if save else 0x1000))
+        if (comdlg32.GetSaveFileNameW if save else comdlg32.GetOpenFileNameW)(ctypes.byref(o)):
+            return buf.value
+        err = comdlg32.CommDlgExtendedError()
+        if err: raise RuntimeError(f"Windows не показала окно выбора файла (код {err:#x})")
+        return None
+    finally:
+        user32.DestroyWindow(owner)
+        if com: ole32.CoUninitialize()
+
+
 def ask_file(save, folder, name=""):
     """Системный диалог открытия или сохранения. Возвращает путь или None, если выбор отменён."""
     title = "Сохранить пакет" if save else "Открыть пакет"
-    if not WINDOWS and shutil.which("kdialog"):
+    if WINDOWS:
+        path = win_ask_file(save, title, folder, name)
+        return os.path.normpath(path) if path else None
+    if shutil.which("kdialog"):
         r = run(["kdialog", "--title", title, "--getsavefilename" if save else "--getopenfilename",
                  os.path.join(folder, name) if save else folder, "Пакеты SIGame (*.siq)"])
-    elif not WINDOWS and shutil.which("zenity"):
+    elif shutil.which("zenity"):
         r = run(["zenity", "--file-selection", "--title", title, "--filename", os.path.join(folder, name),
                  "--file-filter", "Пакеты SIGame | *.siq", *(["--save"] if save else [])])
     else:
@@ -230,12 +269,12 @@ def show_error(text):
 def tool(name):
     """ffmpeg и ffprobe ищутся рядом с программой, затем в PATH."""
     exe = name + (".exe" if WINDOWS else "")
-    for d in (HERE, os.path.join(HERE, "ffmpeg", "bin")):
+    for d in (HERE, os.path.join(HERE, "runtime", "ffmpeg")):
         if os.path.isfile(os.path.join(d, exe)):
             return os.path.join(d, exe)
     found = shutil.which(name)
     if not found:
-        raise RuntimeError(f"не найден {name}. Установите ffmpeg (как это сделать, написано в README) и перезапустите SIQ Studio")
+        raise RuntimeError(f"не найден {name}. Как его установить, написано в README; затем перезапустите SIQ Studio")
     return found
 
 

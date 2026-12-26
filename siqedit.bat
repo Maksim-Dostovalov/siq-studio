@@ -1,15 +1,17 @@
 @echo off
-rem SIQ Studio launcher for Windows. Double-click it, or drop a .siq file on it.
-where pyw >nul 2>nul
-if not errorlevel 1 (
-  start "" pyw -3 "%~dp0siqedit.py" %*
-  exit /b
-)
-where pythonw >nul 2>nul
-if not errorlevel 1 (
-  start "" pythonw "%~dp0siqedit.py" %*
-  exit /b
-)
-echo Python 3 was not found. Install it from https://www.python.org/downloads/windows/
-echo and start SIQ Studio again.
-pause
+rem SIQ Studio for Windows. Double-click this file, or drop a .siq package on it.
+rem The first start downloads Python and ffmpeg into the "runtime" folder next to this file.
+setlocal
+set "PY=%~dp0runtime\python\pythonw.exe"
+if not exist "%PY%" goto setup
+if exist "%~dp0runtime\ffmpeg\ffmpeg.exe" goto run
+if exist "%~dp0ffmpeg.exe" goto run
+where ffmpeg >nul 2>nul
+if not errorlevel 1 goto run
+
+:setup
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0setup-windows.ps1"
+if not exist "%PY%" exit /b 1
+
+:run
+start "" "%PY%" "%~dp0siqedit.py" %*
