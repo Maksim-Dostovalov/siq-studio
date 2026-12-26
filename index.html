@@ -1,0 +1,801 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>SIQ Studio</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{
+  --bg:#12141c; --bg2:#1a1d29; --card:#222638; --card2:#2a2f45; --line:#343a55; --text:#e8eaf3; --mute:#98a0bd;
+  --accent:#7c8cff; --accent2:#a66bff; --ok:#3ecf8e; --warn:#ffb648; --bad:#ff6b7a; --shadow:0 10px 40px rgba(0,0,0,.45);
+}
+@media (prefers-color-scheme: light){:root{
+  --bg:#f3f4f9; --bg2:#ffffff; --card:#ffffff; --card2:#eef0f8; --line:#d9dcea; --text:#1c2033; --mute:#646b85;
+  --accent:#4f5dff; --accent2:#8a47ff; --ok:#12a368; --warn:#c77700; --bad:#d9364a; --shadow:0 10px 40px rgba(40,50,90,.18);
+}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font:14px/1.45 "Inter","Noto Sans",system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:9px;padding:6px 12px;transition:.12s;white-space:nowrap}
+button:hover{background:var(--card2);border-color:var(--accent)}
+button.primary{background:linear-gradient(135deg,var(--accent),var(--accent2));border:0;color:#fff;font-weight:600}
+button.primary:hover{filter:brightness(1.1)}
+button.ghost{border-color:transparent;background:transparent;padding:4px 8px;color:var(--mute)}
+button.ghost:hover{color:var(--text);background:var(--card2)}
+button.danger:hover{border-color:var(--bad);color:var(--bad)}
+button:disabled{opacity:.4;cursor:default}
+input[type=text],input[type=number],select,textarea{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 9px;width:100%;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 25%,transparent)}
+textarea{resize:vertical;min-height:58px}
+label.f{display:block;font-size:12px;color:var(--mute);margin:10px 0 4px}
+header{display:flex;align-items:center;gap:8px;padding:10px 16px;background:var(--bg2);border-bottom:1px solid var(--line)}
+.logo{font-weight:800;font-size:16px;letter-spacing:.3px;background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent;margin-right:6px;white-space:nowrap}
+#pkgName{font-size:15px;font-weight:600;max-width:340px;min-width:120px;flex:1 1 200px;background:transparent;border-color:transparent}
+#pkgName:hover{border-color:var(--line)}
+.spacer{flex:1}
+.pill{font-size:12px;padding:4px 10px;border-radius:99px;background:var(--card);border:1px solid var(--line);color:var(--mute);white-space:nowrap}
+.pill.warn{color:var(--warn);border-color:var(--warn)} .pill.bad{color:var(--bad);border-color:var(--bad)} .pill.ok{color:var(--ok)}
+#path{font-size:12px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:18vw;direction:rtl;min-width:0}
+#tabs{display:flex;gap:6px;padding:10px 16px 0;background:var(--bg2);border-bottom:1px solid var(--line);overflow-x:auto;flex-shrink:0}
+.tab{padding:8px 14px;border-radius:10px 10px 0 0;border:1px solid transparent;border-bottom:0;background:transparent;color:var(--mute);white-space:nowrap;display:flex;gap:8px;align-items:center}
+.tab.on{background:var(--bg);border-color:var(--line);color:var(--text);font-weight:600;margin-bottom:-1px}
+.tab.drop{border-color:var(--accent2);color:var(--text);background:color-mix(in srgb,var(--accent2) 25%,transparent)}
+body.dragging .q.add{border-color:var(--accent2);color:var(--accent2)}
+.tab .final{font-size:10px;color:var(--warn);border:1px solid var(--warn);border-radius:5px;padding:0 4px}
+.tab .ed{opacity:0;font-size:12px} .tab:hover .ed,.tab.on .ed{opacity:.7}
+main{flex:1;display:flex;min-height:0}
+#board{flex:1;overflow:auto;padding:18px}
+.theme{display:flex;gap:10px;align-items:stretch;margin-bottom:10px}
+.thead{width:230px;flex-shrink:0;background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 22%,var(--card)),var(--card));border:1px solid var(--line);border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;gap:4px}
+.thead textarea{background:transparent;border-color:transparent;font-weight:600;min-height:40px;resize:none;padding:2px 4px;field-sizing:content}
+.trow{display:flex;gap:4px;align-items:flex-start} .trow textarea{flex:1;min-width:0}
+.grip{cursor:grab;color:var(--mute);font-size:16px;line-height:1;padding:5px 2px;border-radius:5px;user-select:none} .grip:hover{color:var(--text);background:var(--card2)} .grip:active{cursor:grabbing}
+.theme.tbefore{box-shadow:0 -4px 0 var(--accent2)} .theme.tafter{box-shadow:0 4px 0 var(--accent2)} .addtheme.tbefore{border-color:var(--accent2);color:var(--accent2);box-shadow:0 -4px 0 var(--accent2)}
+body.dragging-theme .addtheme{border-color:var(--accent2);color:var(--accent2)}
+.thead .tools{display:flex;gap:2px;opacity:0;transition:.12s;margin-top:auto} .theme:hover .tools{opacity:1}
+.qs{display:flex;gap:8px;flex-wrap:wrap;flex:1}
+.q{width:128px;min-height:78px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 10px;cursor:pointer;display:flex;flex-direction:column;gap:2px;position:relative;transition:.12s;user-select:none}
+.q:hover{border-color:var(--accent);transform:translateY(-1px)}
+.q.sel{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+.q.bad{border-color:var(--bad)}
+.q.over{box-shadow:-4px 0 0 var(--accent2)}
+.q .price{font-size:19px;font-weight:800;color:var(--accent)}
+.q .icons{position:absolute;top:8px;right:8px;font-size:12px;opacity:.9}
+.q .snip{font-size:11px;color:var(--mute);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.q .type{font-size:10px;color:var(--warn);font-weight:600}
+.q.add{align-items:center;justify-content:center;border-style:dashed;color:var(--mute);font-size:22px;width:60px;background:transparent}
+.addtheme{margin-top:6px;border-style:dashed;color:var(--mute);width:230px}
+#panel{width:470px;flex-shrink:0;border-left:1px solid var(--line);background:var(--bg2);overflow:auto;padding:16px 18px 60px;display:none}
+#panel.on{display:block}
+#panel h2{font-size:15px;margin:0;flex:1}
+.row{display:flex;gap:8px;align-items:center}
+.row > *{flex:1} .row > .fit{flex:0 0 auto}
+.sect{margin-top:18px;padding-top:12px;border-top:1px solid var(--line)}
+.sect > h3{font-size:12px;text-transform:uppercase;letter-spacing:.8px;color:var(--mute);margin:0 0 8px;display:flex;align-items:center;gap:8px}
+.sect > h3 span{flex:1}
+.item{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px}
+.item .opts{display:flex;gap:8px;align-items:center;margin-top:8px;font-size:12px;color:var(--mute);flex-wrap:wrap}
+.item .opts select,.item .opts input[type=number]{width:auto;padding:3px 6px;font-size:12px}
+.item .opts input[type=number]{width:64px}
+.mediabox{margin-top:8px;display:flex;flex-direction:column;gap:6px}
+.mediabox img{max-width:100%;max-height:220px;border-radius:8px;object-fit:contain;background:#0006}
+.mediabox video{width:100%;max-height:260px;border-radius:8px;background:#000}
+.mediabox audio{width:100%}
+.fname{font-size:12px;color:var(--mute);word-break:break-all;display:flex;gap:6px;align-items:center}
+.fname b{color:var(--text);font-weight:500;flex:1}
+.missing{color:var(--bad);font-weight:600}
+.ans{display:flex;gap:6px;margin-bottom:6px;align-items:center}
+.chk{display:inline-flex;gap:5px;align-items:center;cursor:pointer;white-space:nowrap}
+#ovl{position:fixed;inset:0;background:rgba(5,8,20,.6);backdrop-filter:blur(3px);display:none;align-items:center;justify-content:center;z-index:10}
+#ovl.on{display:flex}
+.modal{background:var(--bg2);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:20px;max-width:min(980px,94vw);max-height:90vh;overflow:auto;min-width:380px}
+.modal h2{margin:0 0 12px;font-size:17px;display:flex;align-items:center;gap:10px} .modal h2 span{flex:1}
+.modal .foot{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;width:min(860px,88vw)}
+.mcard{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px;cursor:pointer;display:flex;flex-direction:column;gap:6px;font-size:11px;word-break:break-all}
+.mcard:hover{border-color:var(--accent)} .mcard img{width:100%;height:84px;object-fit:cover;border-radius:8px;background:#0005}
+.mcard .ico{height:84px;display:flex;align-items:center;justify-content:center;font-size:34px;background:var(--card2);border-radius:8px}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:14px;text-align:center;color:var(--mute);margin-bottom:12px}
+.drop.over{border-color:var(--accent);color:var(--text)}
+table.mt{width:min(900px,90vw);border-collapse:collapse;font-size:13px}
+table.mt td,table.mt th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+table.mt th{font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.6px;position:sticky;top:-20px;background:var(--bg2)}
+table.mt td.n{word-break:break-all} table.mt img{width:54px;height:38px;object-fit:cover;border-radius:5px;display:block}
+.cats{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+.cats button.on{border-color:var(--accent);color:var(--accent);font-weight:600}
+#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--card2);border:1px solid var(--line);padding:10px 18px;border-radius:12px;box-shadow:var(--shadow);display:none;z-index:30;max-width:80vw}
+#toast.err{border-color:var(--bad);color:var(--bad)}
+#busy{position:fixed;inset:0;background:rgba(5,8,20,.55);display:none;align-items:center;justify-content:center;z-index:40;font-size:16px;font-weight:600;color:#fff}
+#busy.on{display:flex}
+.issue{padding:8px 10px;border:1px solid var(--line);border-radius:10px;margin-bottom:6px;cursor:pointer;background:var(--card)} .issue:hover{border-color:var(--accent)}
+.issue small{color:var(--mute);display:block}
+.empty{color:var(--mute);padding:40px;text-align:center}
+::-webkit-scrollbar{width:10px;height:10px} ::-webkit-scrollbar-thumb{background:var(--line);border-radius:9px}
+#play{position:fixed;inset:0;z-index:20;display:none;flex-direction:column;background:radial-gradient(ellipse at 50% 40%,#1c2f9c,#060b3d 75%);color:#fff;font-family:"Inter","Noto Sans",system-ui,sans-serif}
+#play.on{display:flex}
+#play button{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.2);color:#fff}
+#play button:hover{background:rgba(255,255,255,.18)} #play button.on{background:#ffe682;color:#111;font-weight:700}
+.ptop{display:flex;gap:8px;align-items:center;padding:10px 14px;flex-wrap:wrap}
+.ptop .ttl{font-weight:700;opacity:.85;margin-right:8px}
+.pboard{flex:1;display:flex;flex-direction:column;gap:6px;padding:10px 3vw 3vh;min-height:0;overflow:auto}
+.prow{flex:1;display:flex;gap:6px;min-height:54px}
+.pcell{flex:1;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#1430a8,#0b1c78);border:1px solid #2a45c8;border-radius:8px;font-size:clamp(18px,2.6vw,40px);font-weight:800;color:#ffe682;cursor:pointer;text-shadow:0 2px 0 #0006;user-select:none}
+.pcell:hover{filter:brightness(1.35)} .pcell.done{color:transparent;cursor:default;filter:none;opacity:.55} .pcell.none{visibility:hidden}
+.pcell.name{flex:0 0 26%;color:#fff;font-size:clamp(13px,1.5vw,22px);font-weight:700;text-align:center;padding:4px 10px;cursor:default;filter:none}
+.pstage{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh;padding:2vh 4vw;min-height:0;position:relative;cursor:pointer;overflow:hidden}
+.pstage .bg{position:absolute;inset:0;background-size:cover;background-position:center;opacity:.35}
+.pstage > *{position:relative}
+.pstage .txt{text-align:center;font-weight:700;line-height:1.3;text-shadow:0 2px 6px #000a;white-space:pre-wrap;max-height:100%;overflow:auto}
+.pstage img,.pstage video{max-width:100%;width:100%;min-height:0;flex:1 1 0;object-fit:contain}
+.pstage .txt{flex:0 0 auto;max-height:45%}
+.pstage.mix .txt{font-size:clamp(16px,2.2vw,34px)!important}
+.pstage .note{font-size:12vh;animation:pulse 1.2s infinite alternate} @keyframes pulse{from{transform:scale(.92);opacity:.7}to{transform:scale(1.06);opacity:1}}
+.pstage .splash{font-size:clamp(26px,5vw,80px);font-weight:800;text-align:center;color:#ffe682;text-shadow:0 3px 0 #0008}
+.pstage .splash small{display:block;font-size:.45em;color:#fff;margin-top:.5em;font-weight:600}
+.popts{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:min(900px,90%)} .popts div{background:#0b1c78;border:1px solid #2a45c8;border-radius:10px;padding:10px 14px;font-size:clamp(14px,1.8vw,26px)} .popts div.right{background:#157a3c;border-color:#3ecf8e}
+.pfoot{min-height:64px;background:rgba(0,0,0,.4);padding:10px 18px;display:flex;align-items:center;gap:14px;font-size:clamp(14px,1.5vw,22px)}
+.pfoot .who{color:#ffe682;font-weight:700;white-space:nowrap} .pfoot .say{flex:1} .pfoot .hint{font-size:12px;opacity:.6;white-space:nowrap}
+.pprog{height:4px;background:rgba(255,255,255,.12)} .pprog i{display:block;height:100%;width:0;background:#ffe682}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">SIQ Studio</div>
+  <input type="text" id="pkgName" title="Название пакета">
+  <button class="ghost" id="bPkg" title="Свойства пакета">⚙ Пакет</button>
+  <button class="ghost" id="bMedia" title="Все медиафайлы пакета">🗂 Медиа</button>
+  <button class="ghost" id="bCheck">✔ Проверка</button>
+  <button class="ghost" id="bPlay" title="Посмотреть раунд так, как он пойдёт в игре">▶ Просмотр</button>
+  <div class="spacer"></div>
+  <span id="path"></span>
+  <span class="pill" id="size"></span>
+  <button class="ghost" id="bUndo" title="Отменить (Ctrl+Z)">↶</button>
+  <button class="ghost" id="bRedo" title="Вернуть (Ctrl+Shift+Z)">↷</button>
+  <button id="bNew">Новый</button>
+  <button id="bOpen">Открыть…</button>
+  <button id="bSaveAs">Сохранить как…</button>
+  <button class="primary" id="bSave">Сохранить</button>
+</header>
+<div id="tabs"></div>
+<main>
+  <div id="board"></div>
+  <aside id="panel"></aside>
+</main>
+<div id="ovl"></div>
+<div id="play"></div>
+<div id="toast"></div>
+<div id="busy"></div>
+<script>
+"use strict";
+const BASE = location.pathname.replace(/[^/]*$/, "");
+const $ = id => document.getElementById(id);
+const CAT = {image: "Images", audio: "Audio", video: "Video", html: "Html"};
+const CATNAME = {Images: "Изображения", Audio: "Аудио", Video: "Видео", Html: "HTML"};
+const ICON = {image: "🖼", audio: "🎵", video: "🎬", html: "🌐"};
+const QTYPES = {simple: "Обычный", stake: "Со ставкой", stakeAll: "Ставка для всех", secret: "С секретом (кот в мешке)",
+  secretPublicPrice: "Секрет с известной ценой", secretNoQuestion: "Секрет без вопроса", noRisk: "Без риска", forAll: "Для всех"};
+const TOTAL_LIMIT = 100e6;
+const S = {doc: null, path: null, media: [], limits: {}, round: null, q: null, dirty: false, undo: [], redo: []};
+
+/* ---------- мелкие помощники ---------- */
+function h(tag, props, ...kidsArr) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k === "class") e.className = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (k in e && k !== "list") e[k] = v;
+    else e.setAttribute(k, v);
+  }
+  for (const c of kidsArr.flat()) if (c != null && c !== false) e.append(c);
+  return e;
+}
+async function api(p, body) {
+  const r = await fetch(BASE + "api/" + p, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body || {})});
+  const j = await r.json();
+  if (j.error) throw new Error(j.error);
+  return j;
+}
+let toastT;
+function toast(msg, err) { const t = $("toast"); t.textContent = msg; t.className = err ? "err" : ""; t.style.display = "block"; clearTimeout(toastT); toastT = setTimeout(() => t.style.display = "none", err ? 7000 : 2600); }
+async function busy(msg, fn) { $("busy").textContent = msg; $("busy").classList.add("on"); try { return await fn(); } catch (e) { toast(e.message, true); } finally { $("busy").classList.remove("on"); } }
+const fmtSize = n => n >= 1e6 ? (n / 1e6).toFixed(1) + " МБ" : Math.max(1, Math.round(n / 1e3)) + " КБ";
+const mediaUrl = (cat, name) => BASE + "media/" + cat + "/" + encodeURIComponent(name) + "?v=" + (mediaSize(cat, name) || 0);
+const mediaSize = (cat, name) => { const m = S.media.find(m => m.cat === cat && m.name === name); return m ? m.size : null; };
+const parseDur = s => { if (!s) return ""; const p = s.split(":").map(Number); return p.reduce((a, b) => a * 60 + b, 0) || ""; };
+const fmtDur = n => { n = Math.max(0, Math.round(+n)); const p = x => String(x).padStart(2, "0"); return p(Math.floor(n / 3600)) + ":" + p(Math.floor(n % 3600 / 60)) + ":" + p(n % 60); };
+
+/* ---------- модальные окна ---------- */
+let modalClose = null;
+function modal(title, body, buttons, opts = {}) {
+  return new Promise(res => {
+    const close = v => { $("ovl").classList.remove("on"); $("ovl").replaceChildren(); modalClose = null; res(v); };
+    modalClose = () => close(null);
+    const foot = h("div", {class: "foot"}, (buttons || [["Закрыть", null]]).map(([t, v, cls]) => h("button", {class: cls, onclick: () => close(typeof v === "function" ? v() : v)}, t)));
+    const m = h("div", {class: "modal"}, h("h2", {}, h("span", {}, title), h("button", {class: "ghost", onclick: () => close(null)}, "✕")), body, foot);
+    m.closeWith = close;
+    $("ovl").replaceChildren(m); $("ovl").classList.add("on");
+    if (opts.init) opts.init(m, close);
+  });
+}
+const confirmBox = (msg, yes = "Да") => modal("Подтверждение", h("div", {}, msg), [["Отмена", null], [yes, true, "primary"]]);
+$("ovl").addEventListener("mousedown", e => { if (e.target === $("ovl") && modalClose) modalClose(); });
+
+/* ---------- работа с XML ---------- */
+const ORDER = {package: ["tags", "info", "rounds", "global"], round: ["info", "themes"], theme: ["info", "questions"],
+  question: ["info", "params", "right", "wrong"], info: ["authors", "sources", "comments", "showmanComments"]};
+const root = () => S.doc.documentElement;
+function mk(name, attrs, text) { const e = S.doc.createElementNS(root().namespaceURI, name); for (const [k, v] of Object.entries(attrs || {})) if (v != null) e.setAttribute(k, v); if (text != null) e.textContent = text; return e; }
+const kids = (el, name) => el ? [...el.children].filter(c => c.localName === name) : [];
+const kid = (el, name) => kids(el, name)[0] || null;
+function ensure(el, name) {
+  let c = kid(el, name); if (c) return c;
+  c = mk(name); const ord = ORDER[el.localName];
+  if (ord) { const i = ord.indexOf(name); el.insertBefore(c, [...el.children].find(x => ord.indexOf(x.localName) > i) || null); } else el.appendChild(c);
+  return c;
+}
+const rounds = () => kids(kid(root(), "rounds"), "round");
+const themes = r => kids(kid(r, "themes"), "theme");
+const questions = t => kids(kid(t, "questions"), "question");
+const param = (q, name) => kids(kid(q, "params"), "param").find(p => p.getAttribute("name") === name) || null;
+function setParamText(q, name, val) { let p = param(q, name); if (val == null || val === "") { if (p) p.remove(); return; } if (!p) p = ensure(q, "params").appendChild(mk("param", {name})); p.textContent = val; }
+const isRef = it => (it.getAttribute("isRef") || "").toLowerCase() === "true";
+const itemType = it => it.getAttribute("type") || "text";
+const getComments = el => { const i = kid(el, "info"); const c = i && kid(i, "comments"); return c ? c.textContent : ""; };
+function setComments(el, v) { if (v) ensure(ensure(el, "info"), "comments").textContent = v; else { const i = kid(el, "info"); const c = i && kid(i, "comments"); if (c) c.remove(); if (i && !i.children.length && el.localName !== "package") i.remove(); } }
+function setAttr(el, k, v) { if (v == null || v === "") el.removeAttribute(k); else el.setAttribute(k, v); }
+function newQuestion(price) { const q = mk("question", {price}); const ps = q.appendChild(mk("params")); ps.appendChild(mk("param", {name: "question", type: "content"})).appendChild(mk("item")); q.appendChild(mk("right")).appendChild(mk("answer")); return q; }
+const serialize = () => new XMLSerializer().serializeToString(S.doc);
+function usage() {
+  const u = new Map();
+  for (const it of S.doc.getElementsByTagNameNS("*", "item")) if (isRef(it) && CAT[itemType(it)]) { const k = CAT[itemType(it)] + "/" + it.textContent; u.set(k, (u.get(k) || 0) + 1); }
+  const logo = root().getAttribute("logo"); if (logo && logo.startsWith("@")) u.set("Images/" + logo.slice(1), (u.get("Images/" + logo.slice(1)) || 0) + 1);
+  return u;
+}
+
+/* ---------- история изменений ---------- */
+function selIdx() { const rs = rounds(); const r = rs.indexOf(S.round); let t = -1, q = -1; if (S.q && S.q.isConnected) { const th = S.q.parentNode.parentNode; t = themes(S.round).indexOf(th); q = questions(th).indexOf(S.q); } return {r, t, q}; }
+function loadXml(xml, idx) {
+  const doc = new DOMParser().parseFromString(xml, "application/xml");
+  if (doc.getElementsByTagName("parsererror").length) throw new Error("content.xml повреждён");
+  S.doc = doc; const rs = rounds();
+  S.round = rs[Math.max(0, Math.min(idx ? idx.r : 0, rs.length - 1))] || null;
+  S.q = null;
+  if (idx && idx.t >= 0 && S.round) { const th = themes(S.round)[idx.t]; if (th) S.q = questions(th)[idx.q] || null; }
+}
+function snap() { S.undo.push({xml: serialize(), idx: selIdx()}); if (S.undo.length > 150) S.undo.shift(); S.redo = []; S.dirty = true; }
+function mutate(fn) { snap(); fn(); render(); }
+function undo(from, to) { if (!from.length) return; to.push({xml: serialize(), idx: selIdx()}); const s = from.pop(); loadXml(s.xml, s.idx); S.dirty = true; render(); }
+function bind(inp, get, set, noBoard) {
+  inp.value = get() ?? "";
+  let snapped = false;
+  inp.addEventListener("input", () => { if (!snapped) { snap(); snapped = true; } set(inp.value); renderHeader(); if (!noBoard) renderBoard(); });
+  inp.addEventListener("blur", () => snapped = false);
+  return inp;
+}
+
+/* ---------- отрисовка ---------- */
+function render() { renderHeader(); renderTabs(); renderBoard(); renderPanel(); }
+function totalSize() { return S.media.reduce((a, m) => a + m.size, 0); }
+function renderHeader() {
+  if (document.activeElement !== $("pkgName")) $("pkgName").value = root().getAttribute("name") || "";
+  document.title = (S.dirty ? "● " : "") + (root().getAttribute("name") || "Пакет") + " — SIQ Studio";
+  $("path").textContent = S.path || "не сохранён"; $("path").title = S.path || "";
+  const t = totalSize(); $("size").textContent = fmtSize(t) + " из 100 МБ"; $("size").className = "pill" + (t > TOTAL_LIMIT ? " bad" : t > 0.9 * TOTAL_LIMIT ? " warn" : "");
+  $("bSave").textContent = S.dirty ? "Сохранить ●" : "Сохранить";
+  $("bUndo").disabled = !S.undo.length; $("bRedo").disabled = !S.redo.length;
+  const n = issues().length; $("bCheck").textContent = n ? "⚠ Проверка: " + n : "✔ Проверка"; $("bCheck").style.color = n ? "var(--warn)" : "";
+}
+function renderTabs() {
+  const el = $("tabs"); el.replaceChildren();
+  rounds().forEach(r => el.append(h("button", {class: "tab" + (r === S.round ? " on" : ""), onclick: () => { S.round = r; S.q = null; render(); }, ondblclick: () => roundDialog(r),
+      // перетаскивание вопроса в другой раунд: задержите его над вкладкой, и раунд откроется
+      ondragover: e => { if (!dragQ && !dragT) return; e.preventDefault(); if (r === S.round || tabHover.r === r) return; clearTimeout(tabHover.t); tabHover.r = r; e.currentTarget.classList.add("drop");
+        tabHover.t = setTimeout(() => { tabHover.r = null; if (dragQ || dragT) { S.round = r; renderTabs(); renderBoard(); } }, 350); },
+      ondragleave: e => { if (tabHover.r === r) { clearTimeout(tabHover.t); tabHover.r = null; } e.currentTarget.classList.remove("drop"); },
+      ondrop: e => { e.preventDefault(); clearTimeout(tabHover.t); tabHover.r = null; if ((dragQ || dragT) && r !== S.round) { S.round = r; renderTabs(); renderBoard(); } }},
+    r.getAttribute("name") || "(без названия)", r.getAttribute("type") === "final" && h("span", {class: "final"}, "финал"),
+    h("span", {class: "ed", title: "Свойства раунда", onclick: e => { e.stopPropagation(); roundDialog(r); }}, "✎"))));
+  el.append(h("button", {class: "tab", title: "Добавить раунд", onclick: () => mutate(() => {
+    const r = mk("round", {name: String(rounds().length + 1)}); r.appendChild(mk("themes")); ensure(root(), "rounds").appendChild(r); S.round = r; S.q = null; })}, "＋ раунд"));
+}
+function qProblems(q) {
+  const out = [];
+  const qp = param(q, "question"); const its = kids(qp, "item");
+  if (!its.length || its.every(i => !i.textContent.trim())) out.push("пустой вопрос");
+  for (const it of q.getElementsByTagNameNS("*", "item")) if (isRef(it) && CAT[itemType(it)]) {
+    const sz = mediaSize(CAT[itemType(it)], it.textContent);
+    if (sz == null) out.push("нет файла «" + it.textContent + "»");
+    else if (sz > (S.limits[CAT[itemType(it)]] || Infinity)) out.push("файл «" + it.textContent + "» больше лимита (" + fmtSize(sz) + ")");
+  }
+  const type = q.getAttribute("type") || "simple";
+  if (type !== "forAll" && kids(kid(q, "right"), "answer").every(a => !a.textContent.trim()) && !kids(param(q, "answer"), "item").length) out.push("нет ответа");
+  return out;
+}
+function issues() {
+  const out = [];
+  if (totalSize() > TOTAL_LIMIT) out.push({text: "Пакет больше 100 МБ (" + fmtSize(totalSize()) + ")", where: "откройте «Медиа», чтобы сжать файлы"});
+  rounds().forEach(r => themes(r).forEach(t => questions(t).forEach(q => qProblems(q).forEach(p => out.push({text: p, where: (r.getAttribute("name") || "") + " → " + (t.getAttribute("name") || "") + " → " + q.getAttribute("price"), r, q})))));
+  return out;
+}
+let dragQ = null, dragT = null; const tabHover = {r: null, t: null};
+function renderBoard() {
+  const el = $("board"); const sc = el.scrollTop; el.replaceChildren();
+  if (!S.round) { el.append(h("div", {class: "empty"}, "В пакете нет раундов. Добавьте первый кнопкой «＋ раунд».")); return; }
+  const ths = themes(S.round);
+  ths.forEach((t, ti) => {
+    const name = h("textarea", {rows: 1, placeholder: "Название темы"});
+    bind(name, () => t.getAttribute("name"), v => t.setAttribute("name", v.replace(/\n/g, " ")), true);
+    const row = h("div", {class: "qs"});
+    const dropOn = (node, before) => { node.addEventListener("dragover", e => { if (dragQ && dragQ !== before) { e.preventDefault(); node.classList.add("over"); } }); node.addEventListener("dragleave", () => node.classList.remove("over"));
+      node.addEventListener("drop", e => { e.preventDefault(); const d = dragQ; dragQ = null; document.body.classList.remove("dragging"); if (d) mutate(() => { ensure(t, "questions").insertBefore(d, before); S.q = d; }); }); };
+    questions(t).forEach(q => {
+      const its = [...q.getElementsByTagNameNS("*", "item")];
+      const kinds = [...new Set(its.map(itemType).filter(x => ICON[x]))].map(x => ICON[x]).join("");
+      const ans = kids(kid(q, "right"), "answer").map(a => a.textContent).filter(Boolean).join(" / ");
+      const txt = kids(param(q, "question"), "item").filter(i => itemType(i) === "text").map(i => i.textContent).join(" ");
+      const type = q.getAttribute("type");
+      const tile = h("div", {class: "q" + (q === S.q ? " sel" : "") + (qProblems(q).length ? " bad" : ""), draggable: true, title: (txt ? txt + "\n" : "") + (ans ? "Ответ: " + ans : ""),
+        onclick: () => { S.q = q; pasteInto = "question"; renderBoard(); renderPanel(); }, ondragstart: e => { dragQ = q; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", q.getAttribute("price") || ""); document.body.classList.add("dragging"); }, ondragend: () => { dragQ = null; document.body.classList.remove("dragging"); }},
+        h("div", {class: "price"}, q.getAttribute("price")), h("div", {class: "icons"}, kinds),
+        type && h("div", {class: "type"}, QTYPES[type] ? QTYPES[type].split(" (")[0] : type), h("div", {class: "snip"}, ans || txt));
+      dropOn(tile, q); row.append(tile);
+    });
+    const add = h("div", {class: "q add", title: "Добавить вопрос", onclick: () => mutate(() => { const qs = questions(t); const last = qs.length ? +qs[qs.length - 1].getAttribute("price") : 0; const prev = qs.length > 1 ? +qs[qs.length - 2].getAttribute("price") : 0;
+      const q = newQuestion(String(last + (last - prev || 100))); ensure(t, "questions").appendChild(q); S.q = q; })}, "＋");
+    dropOn(add, null); row.append(add);
+    const rowEl = h("div", {class: "theme"});
+    const grip = h("span", {class: "grip", draggable: true, title: "Потяните, чтобы переставить тему. Подведите к вкладке раунда, чтобы перенести в другой раунд",
+      ondragstart: e => { dragT = t; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", t.getAttribute("name") || ""); try { e.dataTransfer.setDragImage(rowEl, 16, 16); } catch (_) {} document.body.classList.add("dragging-theme"); },
+      ondragend: () => { dragT = null; document.body.classList.remove("dragging-theme"); }}, "⠿");
+    const half = e => { const r = rowEl.getBoundingClientRect(); return e.clientY > r.top + r.height / 2; };
+    rowEl.addEventListener("dragover", e => { if (!dragT || dragT === t) return; e.preventDefault(); const after = half(e); rowEl.classList.toggle("tafter", after); rowEl.classList.toggle("tbefore", !after); });
+    rowEl.addEventListener("dragleave", e => { if (!rowEl.contains(e.relatedTarget)) rowEl.classList.remove("tafter", "tbefore"); });
+    rowEl.addEventListener("drop", e => { if (!dragT || dragT === t) return; e.preventDefault(); const d = dragT, after = half(e); dragT = null; document.body.classList.remove("dragging-theme"); mutate(() => { if (after) t.after(d); else t.before(d); }); });
+    el.append(rowEl); rowEl.append(h("div", {class: "thead"}, h("div", {class: "trow"}, grip, name), h("div", {class: "tools"},
+      h("button", {class: "ghost", title: "Выше", disabled: ti === 0, onclick: () => mutate(() => t.parentNode.insertBefore(t, ths[ti - 1]))}, "↑"),
+      h("button", {class: "ghost", title: "Ниже", disabled: ti === ths.length - 1, onclick: () => mutate(() => t.parentNode.insertBefore(ths[ti + 1], t))}, "↓"),
+      h("button", {class: "ghost", title: "Комментарий к теме", onclick: () => commentDialog(t, "Комментарий к теме")}, getComments(t) ? "💬" : "🗨"),
+      h("button", {class: "ghost", title: "Дублировать тему", onclick: () => mutate(() => t.after(t.cloneNode(true)))}, "⧉"),
+      h("div", {class: "spacer"}),
+      h("button", {class: "ghost danger", title: "Удалить тему", onclick: async () => { if (!questions(t).length || await confirmBox("Удалить тему «" + (t.getAttribute("name") || "") + "» вместе с вопросами?", "Удалить")) mutate(() => { if (S.q && t.contains(S.q)) S.q = null; t.remove(); }); }}, "🗑"))), row);
+  });
+  const addT = h("button", {class: "addtheme", onclick: () => mutate(() => { const t = mk("theme", {name: "Новая тема"}); t.appendChild(mk("questions")); ensure(S.round, "themes").appendChild(t); })}, "＋ Добавить тему");
+  addT.addEventListener("dragover", e => { if (dragT) { e.preventDefault(); addT.classList.add("tbefore"); } }); addT.addEventListener("dragleave", () => addT.classList.remove("tbefore"));
+  addT.addEventListener("drop", e => { if (!dragT) return; e.preventDefault(); const d = dragT; dragT = null; document.body.classList.remove("dragging-theme"); mutate(() => ensure(S.round, "themes").appendChild(d)); });
+  el.append(addT);
+  el.scrollTop = sc;
+}
+
+/* ---------- панель вопроса ---------- */
+function mediaPreview(type, name) {
+  const cat = CAT[type]; const size = mediaSize(cat, name);
+  if (size == null) return h("div", {class: "missing"}, "Файл «" + name + "» отсутствует в пакете");
+  const url = mediaUrl(cat, name);
+  const over = size > (S.limits[cat] || Infinity);
+  const el = type === "image" ? h("img", {src: url, loading: "lazy"}) : type === "audio" ? h("audio", {src: url, controls: true, preload: "metadata"}) : type === "video" ? h("video", {src: url, controls: true, preload: "metadata"}) : h("a", {href: url, target: "_blank"}, "Открыть HTML");
+  return [el, h("div", {class: "fname"}, h("b", {}, name), h("span", {style: over ? "color:var(--bad)" : ""}, fmtSize(size) + (over ? " — больше лимита" : "")))];
+}
+function itemsEditor(q, pname, title, hint) {
+  const getP = () => param(q, pname);
+  const mkP = () => getP() || ensure(q, "params").appendChild(mk("param", {name: pname, type: "content"}));
+  const items = kids(getP(), "item");
+  const box = h("div", {class: "sect", "data-pname": pname, onmousedown: () => pasteInto = pname}, h("h3", {}, h("span", {}, title),
+    h("button", {class: "ghost", title: "Вставить картинку из буфера обмена (то же, что Ctrl+V)", onclick: () => pasteFromButton(pname)}, "📋 из буфера"),
+    h("button", {class: "ghost", onclick: () => mutate(() => mkP().appendChild(mk("item")))}, "＋ текст"),
+    h("button", {class: "ghost", onclick: async () => { const r = await pickMedia(); if (r) mutate(() => mkP().appendChild(mk("item", {type: r.type, isRef: "True"}, r.name))); }}, "＋ медиа")));
+  if (!items.length && hint) box.append(h("div", {style: "color:var(--mute);font-size:12px"}, hint));
+  items.forEach((it, i) => {
+    const type = itemType(it);
+    const typeSel = h("select", {class: "fit", style: "width:auto", onchange: async e => { const nt = e.target.value;
+      if (nt === "text") mutate(() => { it.removeAttribute("type"); it.removeAttribute("isRef"); it.textContent = ""; });
+      else { const r = await pickMedia(nt); if (r) mutate(() => { it.setAttribute("type", r.type); it.setAttribute("isRef", "True"); it.textContent = r.name; }); else e.target.value = type; } }},
+      [["text", "Текст"], ["image", "Изображение"], ["audio", "Аудио"], ["video", "Видео"], ["html", "HTML"]].map(([v, t]) => h("option", {value: v, selected: v === type}, t)));
+    let bodyEl;
+    if (type === "text" || !isRef(it)) { bodyEl = bind(h("textarea", {placeholder: type === "text" ? "Текст" : "Ссылка на файл", style: "margin-top:8px"}), () => it.textContent, v => it.textContent = v); }
+    else bodyEl = h("div", {class: "mediabox"}, mediaPreview(type, it.textContent), h("div", {}, h("button", {class: "ghost", onclick: async () => { const r = await pickMedia(type); if (r) mutate(() => { it.setAttribute("type", r.type); it.textContent = r.name; }); }}, "Заменить файл…"),
+      (type === "video" || type === "image") && mediaSize(CAT[type], it.textContent) != null && h("button", {class: "ghost", onclick: () => resizeDialog({cat: CAT[type], name: it.textContent})}, "📐 Разрешение…"),
+      (type === "video" || type === "audio") && mediaSize(CAT[type], it.textContent) != null && h("button", {class: "ghost", onclick: () => cutDialog({cat: CAT[type], name: it.textContent}, {it, q, pname})}, "✂ Обрезать…")));
+    const pl = h("select", {onchange: e => mutate(() => setAttr(it, "placement", e.target.value === "screen" ? null : e.target.value))},
+      [["screen", "на экране"], ["replic", "реплика ведущего"], ["background", "фоном"]].map(([v, t]) => h("option", {value: v, selected: v === (it.getAttribute("placement") || "screen")}, t)));
+    const dur = bind(h("input", {type: "number", min: 0, placeholder: "авто", title: "Длительность показа, секунд"}), () => parseDur(it.getAttribute("duration")), v => setAttr(it, "duration", v > 0 ? fmtDur(v) : null));
+    const wf = h("label", {class: "chk", title: "Следующий элемент показывается одновременно с этим (например, картинка вместе с музыкой)"},
+      h("input", {type: "checkbox", checked: (it.getAttribute("waitForFinish") || "").toLowerCase() === "false", onchange: e => mutate(() => setAttr(it, "waitForFinish", e.target.checked ? "False" : null))}), "вместе со следующим");
+    box.append(h("div", {class: "item"}, h("div", {class: "row"}, typeSel, h("div", {}),
+      h("button", {class: "ghost fit", disabled: i === 0, onclick: () => mutate(() => it.parentNode.insertBefore(it, items[i - 1]))}, "↑"),
+      h("button", {class: "ghost fit", disabled: i === items.length - 1, onclick: () => mutate(() => it.parentNode.insertBefore(items[i + 1], it))}, "↓"),
+      h("button", {class: "ghost danger fit", onclick: () => mutate(() => { const p = it.parentNode; it.remove(); if (pname !== "question" && !p.children.length) p.remove(); })}, "✕")),
+      bodyEl, h("div", {class: "opts"}, "Показ:", pl, "сек:", dur, wf)));
+  });
+  return box;
+}
+function answersEditor(q, tag, title) {
+  const box = h("div", {class: "sect"}, h("h3", {}, h("span", {}, title), h("button", {class: "ghost", onclick: () => mutate(() => ensure(q, tag).appendChild(mk("answer")))}, "＋")));
+  kids(kid(q, tag), "answer").forEach(a => box.append(h("div", {class: "ans"}, bind(h("input", {type: "text", placeholder: "Ответ"}), () => a.textContent, v => a.textContent = v),
+    h("button", {class: "ghost danger", onclick: () => mutate(() => { const p = a.parentNode; a.remove(); if (tag === "wrong" && !p.children.length) p.remove(); })}, "✕"))));
+  return box;
+}
+function optionsEditor(q) {
+  const on = (param(q, "answerType") || {}).textContent === "select";
+  const box = h("div", {class: "sect"}, h("h3", {}, h("span", {}, "Варианты ответа"),
+    h("label", {class: "chk", style: "text-transform:none;letter-spacing:0"}, h("input", {type: "checkbox", checked: on, onchange: e => mutate(() => {
+      if (e.target.checked) { setParamText(q, "answerType", "select"); const g = ensure(q, "params").appendChild(mk("param", {name: "answerOptions", type: "group"}));
+        for (const L of "ABCD") g.appendChild(mk("param", {name: L, type: "content"})).appendChild(mk("item")); const r = ensure(q, "right"); r.replaceChildren(mk("answer", null, "A")); }
+      else { setParamText(q, "answerType", null); const g = param(q, "answerOptions"); if (g) g.remove(); ensure(q, "right").replaceChildren(mk("answer")); } })}), "игроки выбирают из вариантов")));
+  if (!on) return box;
+  const g = param(q, "answerOptions"); const opts = kids(g, "param"); const right = kid(kid(q, "right"), "answer");
+  opts.forEach(o => { const L = o.getAttribute("name"); const its = kids(o, "item"); const simple = its.length <= 1 && (!its[0] || itemType(its[0]) === "text");
+    box.append(h("div", {class: "ans"}, h("label", {class: "chk", title: "Правильный вариант"}, h("input", {type: "radio", name: "rightopt", checked: right && right.textContent === L, onchange: () => mutate(() => ensure(q, "right").replaceChildren(mk("answer", null, L)))}), h("b", {}, L)),
+      simple ? bind(h("input", {type: "text", placeholder: "Вариант " + L}), () => its[0] ? its[0].textContent : "", v => { (its[0] || (its[0] = o.appendChild(mk("item")))).textContent = v; }) : h("div", {style: "flex:1;color:var(--mute)"}, "медиа-вариант (сохраняется как есть)"),
+      h("button", {class: "ghost danger", disabled: opts.length <= 2, onclick: () => mutate(() => o.remove())}, "✕"))); });
+  box.append(h("button", {class: "ghost", onclick: () => mutate(() => { const used = opts.map(o => o.getAttribute("name")); const L = [..."ABCDEFGHIJKLMNOP"].find(c => !used.includes(c)); if (L) g.appendChild(mk("param", {name: L, type: "content"})).appendChild(mk("item")); })}, "＋ вариант"));
+  return box;
+}
+function renderPanel() {
+  const el = $("panel"); const q = S.q;
+  if (!q || !q.isConnected) { S.q = null; el.classList.remove("on"); el.replaceChildren(); return; }
+  const sc = el.scrollTop; el.classList.add("on"); el.replaceChildren();
+  const theme = q.parentNode.parentNode; const qs = questions(theme); const i = qs.indexOf(q);
+  const type = q.getAttribute("type") || "simple";
+  el.append(h("div", {class: "row"}, h("h2", {}, (theme.getAttribute("name") || "Тема") + " · " + q.getAttribute("price")),
+    h("button", {class: "ghost fit", title: "Посмотреть этот вопрос как в игре", onclick: () => playMode(q)}, "▶"),
+    h("button", {class: "ghost fit", title: "Левее", disabled: i === 0, onclick: () => mutate(() => q.parentNode.insertBefore(q, qs[i - 1]))}, "←"),
+    h("button", {class: "ghost fit", title: "Правее", disabled: i === qs.length - 1, onclick: () => mutate(() => q.parentNode.insertBefore(qs[i + 1], q))}, "→"),
+    h("button", {class: "ghost fit", title: "Дублировать", onclick: () => mutate(() => { const c = q.cloneNode(true); q.after(c); S.q = c; })}, "⧉"),
+    h("button", {class: "ghost danger fit", title: "Удалить вопрос (Delete)", onclick: () => mutate(() => { q.remove(); S.q = null; })}, "🗑"),
+    h("button", {class: "ghost fit", title: "Закрыть (Esc)", onclick: () => { S.q = null; renderBoard(); renderPanel(); }}, "✕")));
+  const typeSel = h("select", {onchange: e => mutate(() => { const v = e.target.value; setAttr(q, "type", v === "simple" ? null : v);
+      if (v.startsWith("secret")) { if (!param(q, "selectionMode")) setParamText(q, "selectionMode", "exceptCurrent"); if (!param(q, "price")) ensure(q, "params").appendChild(mk("param", {name: "price", type: "numberSet"})).appendChild(mk("numberSet", {minimum: "0", maximum: "0", step: "0"})); }
+      else for (const n of ["selectionMode", "price", "theme"]) { const p = param(q, n); if (p) p.remove(); } })},
+    Object.entries(QTYPES).concat(QTYPES[type] ? [] : [[type, type]]).map(([v, t]) => h("option", {value: v, selected: v === type}, t)));
+  el.append(h("div", {class: "row"}, h("div", {style: "flex:0 0 110px"}, h("label", {class: "f"}, "Стоимость"), bind(h("input", {type: "number"}), () => q.getAttribute("price"), v => q.setAttribute("price", v || "0"))),
+    h("div", {}, h("label", {class: "f"}, "Тип вопроса"), typeSel)));
+  const moveSel = h("select", {onchange: e => { const [ri, ti] = e.target.value.split(":").map(Number); const r = rounds()[ri]; const t = r && themes(r)[ti]; if (t) mutate(() => { ensure(t, "questions").appendChild(q); S.round = r; S.q = q; }); }},
+    h("option", {value: "", selected: true}, "Переместить в другую тему или раунд…"),
+    rounds().map((r, ri) => h("optgroup", {label: "Раунд: " + (r.getAttribute("name") || ri + 1)}, themes(r).map((t, ti) => h("option", {value: ri + ":" + ti, disabled: t === theme}, (t.getAttribute("name") || "(без названия)") + (t === theme ? " — сейчас здесь" : ""))))));
+  el.append(h("div", {style: "margin-top:10px"}, moveSel));
+  if (type.startsWith("secret")) {
+    const ns = kid(param(q, "price"), "numberSet");
+    const num = (k, t) => h("div", {}, h("label", {class: "f"}, t), bind(h("input", {type: "number"}), () => ns ? ns.getAttribute(k) : "", v => { if (ns) ns.setAttribute(k, v || "0"); }));
+    el.append(h("div", {class: "row"}, h("div", {}, h("label", {class: "f"}, "Тема секрета"), bind(h("input", {type: "text"}), () => (param(q, "theme") || {}).textContent, v => { let p = param(q, "theme"); if (!p) p = ensure(q, "params").appendChild(mk("param", {name: "theme"})); p.textContent = v; })),
+      h("div", {}, h("label", {class: "f"}, "Кому отдать"), h("select", {onchange: e => mutate(() => setParamText(q, "selectionMode", e.target.value))}, [["exceptCurrent", "кроме себя"], ["any", "любому"]].map(([v, t]) => h("option", {value: v, selected: v === (param(q, "selectionMode") || {}).textContent}, t))))),
+      h("div", {class: "row"}, num("minimum", "Цена: минимум"), num("maximum", "максимум"), num("step", "шаг")),
+      h("div", {style: "font-size:12px;color:var(--mute);margin-top:4px"}, "0 / 0 / 0 — цена выбирается из минимума или максимума раунда. Одинаковые минимум и максимум — фиксированная цена."));
+  }
+  el.append(itemsEditor(q, "question", "Вопрос"));
+  el.append(optionsEditor(q));
+  if ((param(q, "answerType") || {}).textContent !== "select") el.append(answersEditor(q, "right", "Правильные ответы"), answersEditor(q, "wrong", "Неправильные ответы"));
+  el.append(itemsEditor(q, "answer", "Показ ответа", "Необязательно: картинка, видео или текст, которые игра покажет вместе с ответом."));
+  el.append(h("div", {class: "sect"}, h("h3", {}, h("span", {}, "Комментарий ведущему")), bind(h("textarea", {}), () => getComments(q), v => setComments(q, v))));
+  el.scrollTop = sc;
+}
+
+/* ---------- медиа ---------- */
+async function upload(cat, files) {
+  let last = null;
+  await busy("Загружаю файлы…", async () => { for (const f of files) { const r = await fetch(BASE + "api/upload?cat=" + cat + "&name=" + encodeURIComponent(f.name), {method: "POST", body: f}); const j = await r.json(); if (j.error) throw new Error(j.error); S.media = j.media; last = j.name; S.dirty = true; } });
+  renderHeader(); return last;
+}
+const typeOfFile = f => f.type.startsWith("image/") ? "image" : f.type.startsWith("audio/") ? "audio" : f.type.startsWith("video/") ? "video" : /\.html?$/i.test(f.name) ? "html" : null;
+/* ---------- вставка из буфера обмена ---------- */
+let pasteHook = null, pasteInto = "question";
+function clipName(f) { const d = new Date(), p = x => String(x).padStart(2, "0"); const ext = (f.name.match(/\.[A-Za-z0-9]+$/) || ["." + (f.type.split("/")[1] || "png").replace("jpeg", "jpg").replace("svg+xml", "svg")])[0];
+  const generic = !f.name || /^(image|img|clipboard|blob|unnamed|file)\b/i.test(f.name);
+  return generic ? "вставка-" + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + "-" + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()) + ext : f.name; }
+async function pasteFiles(files, pname) {
+  files = files.filter(f => typeOfFile(f)); if (!files.length) return false;
+  if (pasteHook) { await pasteHook(files[0]); return true; }
+  if (modalClose || P.on) return false;
+  const q = S.q; if (!q || !q.isConnected) { toast("Сначала откройте вопрос, в который нужно вставить картинку", true); return true; }
+  const added = [];
+  for (const f of files) { const t = typeOfFile(f); const n = await upload(CAT[t], [new File([f], clipName(f), {type: f.type})]); if (n) added.push([t, n]); }
+  if (!added.length) return true;
+  mutate(() => { const p = param(q, pname) || ensure(q, "params").appendChild(mk("param", {name: pname, type: "content"}));
+    const its = kids(p, "item"); if (its.length === 1 && itemType(its[0]) === "text" && !its[0].textContent.trim()) its[0].remove();   // пустую заготовку текста заменяем
+    for (const [t, n] of added) p.appendChild(mk("item", {type: t, isRef: "True"}, n)); });
+  toast("Вставлено в «" + (pname === "answer" ? "Показ ответа" : "Вопрос") + "»: " + added.map(a => a[1]).join(", "));
+  return true;
+}
+document.addEventListener("paste", e => {
+  const files = [...(e.clipboardData ? e.clipboardData.files : [])]; if (!files.some(typeOfFile)) return;   // обычный текст вставляется как всегда
+  e.preventDefault();
+  const sect = e.target.closest && e.target.closest(".sect[data-pname]");
+  pasteFiles(files, sect ? sect.dataset.pname : pasteInto);
+});
+async function pasteFromButton(pname) {
+  try {
+    const items = await navigator.clipboard.read(); const files = [];
+    for (const it of items) { const t = it.types.find(t => /^(image|audio|video)\//.test(t)); if (t) files.push(new File([await it.getType(t)], "clipboard", {type: t})); }
+    if (!files.length) return toast("В буфере обмена нет картинки", true);
+    pasteInto = pname; await pasteFiles(files, pname);
+  } catch (err) { toast("Браузер не дал прочитать буфер. Нажмите Ctrl+V — это работает всегда.", true); }
+}
+function pickMedia(type) {
+  let cur = type || "image";
+  const body = h("div", {});
+  const pr = modal("Выбор медиафайла", body, [["Отмена", null]], {init(m, close) {
+    pasteHook = async f => { const t = typeOfFile(f); const n = await upload(CAT[t], [new File([f], clipName(f), {type: f.type})]); if (n) close({type: t, name: n}); };
+    const draw = () => {
+      const cat = CAT[cur]; const u = usage();
+      const file = h("input", {type: "file", multiple: false, style: "display:none", accept: cur === "html" ? ".html,.htm" : cur + "/*", onchange: async e => { const n = await upload(cat, e.target.files); if (n) close({type: cur, name: n}); }});
+      const drop = h("div", {class: "drop", onclick: () => file.click(), ondragover: e => { e.preventDefault(); drop.classList.add("over"); }, ondragleave: () => drop.classList.remove("over"),
+        ondrop: async e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (!f) return; const t = typeOfFile(f) || cur; const n = await upload(CAT[t], [f]); if (n) close({type: t, name: n}); }}, "Перетащите сюда файл, вставьте из буфера по Ctrl+V или нажмите, чтобы выбрать с диска", file);
+      const list = S.media.filter(m => m.cat === cat);
+      body.replaceChildren(h("div", {class: "cats"}, Object.keys(CAT).map(t => h("button", {class: t === cur ? "on" : "", onclick: () => { cur = t; draw(); }}, ICON[t] + " " + CATNAME[CAT[t]]))), drop,
+        list.length ? h("div", {class: "grid"}, list.map(m => h("div", {class: "mcard", title: m.name, onclick: () => close({type: cur, name: m.name})},
+          cur === "image" ? h("img", {src: mediaUrl(cat, m.name), loading: "lazy"}) : h("div", {class: "ico"}, ICON[cur]), h("div", {}, m.name), h("div", {style: "color:var(--mute)"}, fmtSize(m.size) + (u.get(cat + "/" + m.name) ? " · используется" : ""))))) : h("div", {class: "empty"}, "В пакете пока нет таких файлов"));
+    };
+    draw();
+  }});
+  return pr.finally(() => pasteHook = null);
+}
+function mediaManager(startCat) {
+  let cur = typeof startCat === "string" ? startCat : "Video"; const body = h("div", {});
+  const draw = () => {
+    const u = usage(); const list = S.media.filter(m => m.cat === cur).sort((a, b) => b.size - a.size);
+    const unused = S.media.filter(m => !u.get(m.cat + "/" + m.name));
+    const act = async (label, path, m) => { const r = await busy(label + " «" + m.name + "»…", () => api(path, {cat: m.cat, name: m.name})); if (r) { S.media = r.media; S.dirty = true; if (r.before) toast(r.after < r.before ? fmtSize(r.before) + " → " + fmtSize(r.after) : "Меньше сделать не получилось"); else toast("Громкость выровнена"); draw(); render(); } };
+    body.replaceChildren(h("div", {class: "cats"}, Object.values(CAT).map(c => { const l = S.media.filter(m => m.cat === c); return h("button", {class: c === cur ? "on" : "", onclick: () => { cur = c; draw(); }}, CATNAME[c] + " · " + l.length + " · " + fmtSize(l.reduce((a, m) => a + m.size, 0))); }),
+        h("div", {class: "spacer", style: "flex:1"}),
+        h("button", {disabled: !list.some(m => m.size > (S.limits[cur] || Infinity)), onclick: async () => { for (const m of list.filter(m => m.size > S.limits[cur])) await act("Сжимаю", "compress", m); }}, "Сжать все больше лимита"),
+        h("button", {class: "danger", disabled: !unused.length, onclick: async () => { if (await confirmBox("Удалить из пакета неиспользуемые файлы: " + unused.length + " шт., " + fmtSize(unused.reduce((a, m) => a + m.size, 0)) + "?", "Удалить")) { const r = await api("delete-media", {items: unused}); S.media = r.media; S.dirty = true; render(); draw(); } }}, "Удалить неиспользуемые (" + unused.length + ")")),
+      list.length ? h("table", {class: "mt"}, h("tr", {}, h("th", {}, ""), h("th", {}, "Файл"), h("th", {}, "Размер"), h("th", {}, "Вопросов"), h("th", {}, "")),
+        list.map(m => { const over = m.size > (S.limits[cur] || Infinity); const used = u.get(m.cat + "/" + m.name) || 0;
+          return h("tr", {}, h("td", {}, cur === "Images" ? h("img", {src: mediaUrl(cur, m.name), loading: "lazy"}) : h("button", {class: "ghost", title: "Проиграть", onclick: () => playDialog(m)}, "▶")),
+            h("td", {class: "n"}, m.name), h("td", {style: "white-space:nowrap;" + (over ? "color:var(--bad);font-weight:600" : "")}, fmtSize(m.size)), h("td", {style: used ? "" : "color:var(--mute)"}, used || "не используется"),
+            h("td", {style: "white-space:nowrap"}, (cur === "Video" || cur === "Images") && h("button", {class: "ghost", title: "Выбрать новое разрешение", onclick: async () => { await resizeDialog(m); mediaManager(cur); }}, "📐 Разрешение"),
+              cur !== "Html" && h("button", {class: "ghost", title: "Автоматически уменьшить файл до лимита SIGame", onclick: () => act("Сжимаю", "compress", m)}, "Сжать"),
+              (cur === "Audio" || cur === "Video") && h("button", {class: "ghost", title: "Обрезать", onclick: () => cutDialog(m)}, "✂ Обрезать"),
+              (cur === "Audio" || cur === "Video") && h("button", {class: "ghost", title: "Выровнять громкость до стандартной", onclick: () => act("Выравниваю громкость", "normalize", m)}, "🔊 Громкость"),
+              h("button", {class: "ghost danger", disabled: used > 0, title: used ? "Файл используется в вопросах" : "Удалить", onclick: async () => { const r = await api("delete-media", {items: [m]}); S.media = r.media; S.dirty = true; draw(); renderHeader(); }}, "🗑"))); })) : h("div", {class: "empty"}, "Нет файлов"));
+  };
+  draw();
+  return modal("Медиафайлы пакета", body);
+}
+async function resizeDialog(m) {
+  const video = m.cat === "Video";
+  const info = await busy("Читаю файл…", () => api("probe", {cat: m.cat, name: m.name})); if (!info) return false;
+  const cur = video ? info.height : Math.max(info.width, info.height);
+  const steps = (video ? [1080, 720, 480, 360, 240] : [1920, 1600, 1280, 1024, 800, 640, 480, 320]).filter(x => x < cur);
+  if (!steps.length) { toast("Файл уже минимального разрешения: " + info.width + "×" + info.height); return false; }
+  const lim = S.limits[m.cat];
+  const sel = h("select", {}, steps.map((x, i) => { const k = x / cur; return h("option", {value: x, selected: i === 0}, (video ? x + "p" : x + " пикс. по длинной стороне") + "  →  " + Math.round(info.width * k / 2) * 2 + "×" + Math.round(info.height * k / 2) * 2); }));
+  const custom = h("input", {type: "number", min: 64, max: cur - 1, placeholder: "своё значение"});
+  const qual = h("select", {}, [["high", "высокое (файл больше)"], ["normal", "обычное"], ["low", "низкое (файл меньше)"]].map(([v, t]) => h("option", {value: v, selected: v === "normal"}, t)));
+  const body = h("div", {style: "width:min(460px,80vw)"}, h("div", {class: "fname"}, h("b", {}, m.name)),
+    h("div", {style: "margin-top:8px"}, "Сейчас: ", h("b", {}, info.width + "×" + info.height), ", " + fmtSize(info.size) + (lim ? " (лимит SIGame " + fmtSize(lim) + ")" : "")),
+    h("label", {class: "f"}, video ? "Новая высота кадра" : "Новый размер"), h("div", {class: "row"}, sel, h("div", {style: "flex:0 0 150px"}, custom)),
+    (video || /\.jpe?g$/i.test(m.name)) && [h("label", {class: "f"}, "Качество"), qual],
+    h("div", {style: "font-size:12px;color:var(--mute);margin-top:10px"}, "Файл в пакете будет заменён уменьшенным, Ctrl+Z это не отменяет. Исходник остаётся в сохранённом пакете, пока вы не нажали «Сохранить», и потом в копии .bak."));
+  const ok = await modal(video ? "Разрешение видео" : "Разрешение изображения", body, [["Отмена", null], ["Уменьшить", true, "primary"]]);
+  if (!ok) return false;
+  const target = +custom.value > 0 ? Math.min(+custom.value, cur) : +sel.value;
+  const r = await busy("Уменьшаю «" + m.name + "»…", () => api("resize", {cat: m.cat, name: m.name, target, quality: qual.value}));
+  if (!r) return false;
+  S.media = r.media; S.dirty = true; toast(info.width + "×" + info.height + ", " + fmtSize(r.before) + "  →  " + r.width + "×" + r.height + ", " + fmtSize(r.size)); render(); return true;
+}
+const fmtT = t => { t = Math.max(0, t); const m = Math.floor(t / 60); return m + ":" + (t - m * 60).toFixed(1).padStart(4, "0"); };
+function cutDialog(m, ctx) {
+  const video = m.cat === "Video"; const type = video ? "video" : "audio";
+  const pl = h(video ? "video" : "audio", {src: mediaUrl(m.cat, m.name), controls: true, preload: "auto", style: video ? "width:100%;max-height:46vh;background:#000;border-radius:10px" : "width:100%"});
+  let a = 0, b = 0, c = null, dur = 0, stopAt = null;   // c — переход из вопроса в ответ; пока не задан, берётся позиция плеера
+  const inA = h("input", {type: "number", min: 0, step: 0.1}), inB = h("input", {type: "number", min: 0, step: 0.1}), inC = h("input", {type: "number", min: 0, step: 0.1, placeholder: "позиция плеера"});
+  const cut3 = () => c == null ? pl.currentTime : c;
+  const mark = h("div", {style: "position:absolute;top:0;bottom:0;width:3px;background:#ffb648;display:none"});
+  const bar = h("div", {style: "position:relative;height:14px;border-radius:7px;background:var(--card2);margin:10px 0 4px;cursor:pointer;overflow:hidden"});
+  const fill = h("div", {style: "position:absolute;top:0;bottom:0;background:linear-gradient(90deg,var(--accent),var(--accent2));opacity:.75"});
+  const head = h("div", {style: "position:absolute;top:0;bottom:0;width:2px;background:#fff"});
+  bar.append(fill, mark, head);
+  const lbl = h("div", {style: "font-size:12px;color:var(--mute)"});
+  const sync = () => { a = Math.max(0, Math.min(a, dur)); b = Math.max(a, Math.min(b, dur)); inA.value = a.toFixed(1); inB.value = b.toFixed(1);
+    if (c != null) { c = Math.max(a, Math.min(c, b)); if (document.activeElement !== inC) inC.value = c.toFixed(1); } else if (document.activeElement !== inC) inC.value = "";
+    if (dur) { fill.style.left = a / dur * 100 + "%"; fill.style.width = (b - a) / dur * 100 + "%"; mark.style.display = c == null ? "none" : ""; if (c != null) mark.style.left = c / dur * 100 + "%"; }
+    if (typeof ovSync === "function") ovSync();
+    lbl.textContent = "Фрагмент: " + fmtT(a) + " – " + fmtT(b) + " (" + (b - a).toFixed(1) + " с из " + dur.toFixed(1) + " с). Позиция плеера: " + fmtT(pl.currentTime); };
+  pl.addEventListener("loadedmetadata", () => { dur = pl.duration || 0; b = dur; sync(); });
+  pl.addEventListener("timeupdate", () => { if (dur) head.style.left = pl.currentTime / dur * 100 + "%"; if (stopAt != null && pl.currentTime >= stopAt) { pl.pause(); stopAt = null; } sync(); });
+  bar.addEventListener("click", e => { const r = bar.getBoundingClientRect(); pl.currentTime = (e.clientX - r.left) / r.width * dur; });
+  inA.addEventListener("change", () => { a = +inA.value || 0; sync(); }); inB.addEventListener("change", () => { b = +inB.value || 0; sync(); });
+  inC.addEventListener("change", () => { c = inC.value === "" ? null : +inC.value || 0; sync(); });
+  const step = d => h("button", {class: "ghost", title: "Сдвинуть позицию на " + d + " с", onclick: () => { pl.pause(); pl.currentTime = Math.max(0, Math.min(dur, pl.currentTime + d)); }}, (d > 0 ? "+" : "") + d);
+  const run = async (label, parts) => { const out = []; const ok = await busy(label, async () => { for (const [s, e, suffix] of parts) { const r = await api("cut", {cat: m.cat, name: m.name, start: s, end: e, suffix}); S.media = r.media; out.push(r.name); } return true; }); if (!ok) return null; S.dirty = true; return out; };
+  const inQuestion = ctx && ctx.it && ctx.pname === "question";
+  // с какого места начинается часть для ответа: можно захватить конец вопроса или весь ролик
+  const ovSel = h("select", {style: "width:auto"}, [["0", "с точки разделения"], ["2", "на 2 с раньше"], ["3", "на 3 с раньше"], ["5", "на 5 с раньше"], ["10", "на 10 с раньше"], ["all", "с самого начала фрагмента"], ["custom", "с указанной секунды…"]].map(([v, t]) => h("option", {value: v}, t)));
+  const ovAt = h("input", {type: "number", min: 0, step: 0.1, style: "width:90px;display:none", placeholder: "сек"});
+  const ovInfo = h("span", {style: "font-size:12px;color:var(--mute)"});
+  const ansStart = t => ovSel.value === "all" ? a : ovSel.value === "custom" ? Math.max(a, Math.min(+ovAt.value || 0, t)) : Math.max(a, t - +ovSel.value);
+  function ovSync() { ovAt.style.display = ovSel.value === "custom" ? "" : "none"; const t = cut3(), s0 = ansStart(t); const ok = t > a + 0.15 && t < b - 0.15;
+    ovInfo.textContent = !dur ? "" : !ok ? "переход должен быть между началом и концом фрагмента" : "вопрос " + fmtT(a) + " – " + fmtT(t) + ", ответ " + fmtT(s0) + " – " + fmtT(b) + (s0 < t - 0.05 ? " (повтор " + (t - s0).toFixed(1) + " с из вопроса)" : "");
+    ovInfo.style.color = ok ? "var(--mute)" : "var(--bad)"; }
+  ovSel.addEventListener("change", ovSync); ovAt.addEventListener("input", ovSync); pl.addEventListener("timeupdate", ovSync); pl.addEventListener("seeked", ovSync); pl.addEventListener("loadedmetadata", ovSync);
+  const body = h("div", {style: "width:min(760px,86vw)"}, pl, bar, lbl,
+    h("div", {class: "row", style: "margin-top:10px;flex-wrap:wrap"}, h("span", {class: "fit", style: "color:var(--mute);font-size:12px"}, "Точно:"), [-1, -0.1, 0.1, 1].map(d => { const x = step(d); x.classList.add("fit"); return x; }), h("div", {}),
+      h("button", {class: "fit", onclick: () => { pl.currentTime = a; stopAt = b; pl.play(); }}, "▶ Проиграть фрагмент")),
+    h("div", {class: "row", style: "margin-top:10px"},
+      h("div", {}, h("label", {class: "f"}, "Начало, с"), h("div", {class: "row"}, inA, h("button", {class: "fit", onclick: () => { a = pl.currentTime; if (b < a) b = dur; sync(); }}, "⇤ Здесь начало"))),
+      h("div", {}, h("label", {class: "f"}, "Конец, с"), h("div", {class: "row"}, inB, h("button", {class: "fit", onclick: () => { b = pl.currentTime; if (a > b) a = 0; sync(); }}, "Здесь конец ⇥")))),
+    h("div", {class: "sect"}, h("div", {class: "row", style: "flex-wrap:wrap;gap:8px"},
+      h("button", {class: "primary fit", onclick: async () => { if (b - a < 0.1) return toast("Сначала отметьте начало и конец фрагмента", true); pl.pause(); const r = await run("Вырезаю фрагмент…", [[a, b, "-фрагмент"]]); if (!r) return;
+        modalClose(); if (ctx && ctx.it) mutate(() => ctx.it.textContent = r[0]); else { render(); mediaManager(m.cat); } toast("Готово: «" + r[0] + "»"); }}, ctx && ctx.it ? "✂ Оставить только фрагмент" : "✂ Вырезать фрагмент в новый файл"),
+      inQuestion && h("button", {class: "fit", title: "От «Начала» до «Перехода» остаётся в вопросе, от «Перехода» до «Конца» показывается вместе с ответом. Всё вне начала и конца отбрасывается", onclick: async () => {
+        const t = cut3(); if (t <= a + 0.15 || t >= b - 0.15) return toast("Переход должен быть между началом и концом фрагмента", true); pl.pause();
+        const r = await run("Делю ролик на две части…", [[a, t, "-вопрос"], [ansStart(t), b, "-ответ"]]); if (!r) return;
+        modalClose(); mutate(() => { ctx.it.textContent = r[0]; const p = param(ctx.q, "answer") || ensure(ctx.q, "params").appendChild(mk("param", {name: "answer", type: "content"})); p.appendChild(mk("item", {type, isRef: "True"}, r[1])); });
+        toast("Начало осталось в вопросе, конец добавлен в показ ответа"); }}, "✂ Разделить: до перехода в вопрос, после в ответ")),
+      inQuestion && h("div", {class: "opts", style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px;font-size:13px"}, "Переход из вопроса в ответ, с:", (inC.style.width = "130px", inC),
+        h("button", {onclick: () => { c = pl.currentTime; sync(); }}, "⇥ Здесь переход"), h("button", {class: "ghost", title: "Снова брать позицию плеера", onclick: () => { c = null; inC.value = ""; sync(); }}, "сбросить")),
+      inQuestion && h("div", {class: "opts", style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px;font-size:13px"}, "Ответ начинается:", ovSel, ovAt, ovInfo)),
+    h("div", {style: "font-size:12px;color:var(--mute);margin-top:10px"}, "Исходный файл остаётся в пакете. Если он больше нигде не нужен, уберите его в окне «Медиа» кнопкой «Удалить неиспользуемые»."));
+  return modal("Обрезка: " + m.name, body, [["Закрыть", null]]).then(() => pl.pause());
+}
+function playDialog(m) { const type = Object.keys(CAT).find(k => CAT[k] === m.cat); return modal(m.name, h("div", {class: "mediabox", style: "width:min(720px,80vw)"}, mediaPreview(type, m.name))); }
+
+/* ---------- диалоги ---------- */
+function commentDialog(el, title) { const ta = h("textarea", {style: "width:min(520px,80vw);min-height:120px"}); ta.value = getComments(el);
+  return modal(title, ta, [["Отмена", null], ["Готово", true, "primary"]]).then(ok => { if (ok && ta.value !== getComments(el)) mutate(() => setComments(el, ta.value)); }); }
+function roundDialog(r) {
+  const rs = rounds(); const i = rs.indexOf(r);
+  const name = h("input", {type: "text"}); name.value = r.getAttribute("name") || "";
+  const fin = h("input", {type: "checkbox", checked: r.getAttribute("type") === "final"});
+  const com = h("textarea", {}); com.value = getComments(r);
+  const body = h("div", {style: "width:min(460px,80vw)"}, h("label", {class: "f"}, "Название раунда"), name, h("label", {class: "chk", style: "margin-top:12px"}, fin, "Финальный раунд"), h("label", {class: "f"}, "Комментарий"), com);
+  return modal("Раунд", body, [["Удалить раунд", "del", "danger"], ["← Левее", "left"], ["Правее →", "right"], ["Готово", "ok", "primary"]]).then(async v => {
+    if (!v) return;
+    if (v === "del") { if (!themes(r).length || await confirmBox("Удалить раунд «" + (r.getAttribute("name") || "") + "» со всеми темами?", "Удалить")) mutate(() => { r.remove(); S.round = rounds()[Math.max(0, i - 1)] || null; S.q = null; }); return; }
+    mutate(() => { r.setAttribute("name", name.value); setAttr(r, "type", fin.checked ? "final" : null); setComments(r, com.value);
+      if (v === "left" && i > 0) r.parentNode.insertBefore(r, rs[i - 1]); if (v === "right" && i < rs.length - 1) r.parentNode.insertBefore(rs[i + 1], r); });
+  });
+}
+function packageDialog() {
+  const p = root(); const inp = (k, type) => { const e = h("input", {type: type || "text"}); e.value = p.getAttribute(k) || ""; e.dataset.k = k; return e; };
+  const f = {name: inp("name"), publisher: inp("publisher"), date: inp("date"), difficulty: inp("difficulty", "number"), language: inp("language"), contactUri: inp("contactUri"), restriction: inp("restriction")};
+  const info = kid(p, "info");
+  const authors = h("textarea", {}); authors.value = kids(info && kid(info, "authors"), "author").map(a => a.textContent).join("\n");
+  const tags = h("input", {type: "text"}); tags.value = kids(kid(p, "tags"), "tag").map(t => t.textContent).join(", ");
+  const com = h("textarea", {}); com.value = getComments(p);
+  let logo = p.getAttribute("logo") || ""; const logoBox = h("div", {class: "mediabox"});
+  const drawLogo = () => logoBox.replaceChildren(...(logo.startsWith("@") ? [mediaPreview("image", logo.slice(1))].flat() : []), h("div", {}, h("button", {class: "ghost", onclick: async () => { const r = await pickLogo(); if (r) { logo = "@" + r; } }}, "Выбрать…"), logo && h("button", {class: "ghost", onclick: () => { logo = ""; drawLogo(); }}, "Убрать")));
+  // выбор логотипа открывает второе окно, поэтому сохраняем введённое и возвращаемся
+  const pickLogo = async () => { const vals = apply(false); const r = await pickMedia("image"); if (r && r.type === "image") { mutate(() => { vals(); p.setAttribute("logo", "@" + r.name); }); } else mutate(vals); packageDialog(); return null; };
+  const apply = now => { const v = {}; for (const k in f) v[k] = f[k].value; const a = authors.value, t = tags.value, c = com.value, lg = logo;
+    const fn = () => { for (const k in v) setAttr(p, k, k === "name" ? v[k] || "Пакет" : v[k]); setAttr(p, "logo", lg);
+      const au = ensure(ensure(p, "info"), "authors"); au.replaceChildren(...a.split("\n").map(s => s.trim()).filter(Boolean).map(s => mk("author", null, s)));
+      const tl = t.split(",").map(s => s.trim()).filter(Boolean); if (tl.length) ensure(p, "tags").replaceChildren(...tl.map(s => mk("tag", null, s))); else { const e = kid(p, "tags"); if (e) e.remove(); }
+      setComments(p, c); };
+    if (now) mutate(fn); return fn; };
+  drawLogo();
+  const L = (t, e) => h("div", {}, h("label", {class: "f"}, t), e);
+  const body = h("div", {style: "width:min(620px,86vw)"}, L("Название", f.name), h("div", {class: "row"}, L("Издатель", f.publisher), L("Дата (дд.мм.гггг)", f.date)),
+    h("div", {class: "row"}, L("Сложность (1–10)", f.difficulty), L("Язык", f.language), L("Ограничение (например 18+)", f.restriction)), L("Контакт (ссылка)", f.contactUri),
+    L("Авторы, по одному в строке", authors), L("Теги через запятую", tags), L("Комментарий к пакету", com), L("Логотип", logoBox));
+  return modal("Свойства пакета", body, [["Отмена", null], ["Готово", true, "primary"]]).then(ok => { if (ok) apply(true); });
+}
+function checkDialog() {
+  const list = issues();
+  const body = h("div", {style: "width:min(620px,86vw)"}, list.length ? list.map(i => h("div", {class: "issue", onclick: () => { if (i.q) { S.round = i.r; S.q = i.q; modalClose(); render(); } else { modalClose(); mediaManager(); } }}, i.text, h("small", {}, i.where)))
+    : h("div", {class: "empty"}, "Замечаний нет: файлы на месте, лимиты соблюдены, у вопросов есть ответы."));
+  return modal("Проверка пакета", body);
+}
+
+/* ---------- просмотр «как в игре» ---------- */
+const P = {on: false, gen: 0, skip: null, round: null, played: new Set(), single: false};
+const ph = () => $("play");
+function playMode(q) {
+  if (!rounds().length) return toast("В пакете нет раундов", true);
+  P.on = true; P.gen++; P.played = new Set(); P.round = q ? q.parentNode.parentNode.parentNode.parentNode : S.round; P.single = !!q;
+  ph().classList.add("on"); if (q) playQuestion(q); else playBoard();
+}
+function playStop() { P.gen++; const s = P.skip; P.skip = null; if (s) s(); ph().querySelectorAll("audio,video").forEach(m => m.pause()); }
+function playExit() { playStop(); P.on = false; ph().classList.remove("on"); ph().replaceChildren(); }
+function playTop(extra) {
+  return h("div", {class: "ptop"}, h("span", {class: "ttl"}, "Просмотр"), rounds().map(r => h("button", {class: r === P.round ? "on" : "", onclick: () => { playStop(); P.round = r; P.single = false; playBoard(); }}, r.getAttribute("name") || "раунд")),
+    h("div", {class: "spacer"}), extra, h("button", {onclick: playExit, title: "Esc"}, "✕ Выйти в редактор"));
+}
+function playBoard() {
+  const ths = themes(P.round); const cols = Math.max(1, ...ths.map(t => questions(t).length));
+  const board = h("div", {class: "pboard"}, ths.map(t => { const qs = questions(t);
+    return h("div", {class: "prow"}, h("div", {class: "pcell name"}, t.getAttribute("name") || ""), Array.from({length: cols}, (_, i) => { const q = qs[i];
+      return q ? h("div", {class: "pcell" + (P.played.has(q) ? " done" : ""), onclick: () => { if (!P.played.has(q)) playQuestion(q); }}, q.getAttribute("price")) : h("div", {class: "pcell none"}); })); }));
+  ph().replaceChildren(playTop(h("button", {onclick: () => { P.played = new Set(); playBoard(); }}, "↺ Сбросить табло")), ths.length ? board : h("div", {class: "pstage"}, h("div", {class: "splash"}, "В раунде нет тем")),
+    h("div", {class: "pfoot"}, h("span", {class: "say"}, "Нажмите на стоимость, чтобы проиграть вопрос."), h("span", {class: "hint"}, "Esc — выход")));
+}
+function until(setup) { return new Promise(res => { let done = false; const fin = () => { if (!done) { done = true; if (P.skip === fin) P.skip = null; res(); } }; P.skip = fin; setup(fin); }); }
+function groupsOf(items) { const out = []; let cur = []; for (const it of items) { cur.push(it); if ((it.getAttribute("waitForFinish") || "").toLowerCase() !== "false") { out.push(cur); cur = []; } } if (cur.length) out.push(cur); return out; }
+function txtEl(t) { const n = t.length; return h("div", {class: "txt", style: "font-size:" + (n < 60 ? "clamp(24px,4.4vw,72px)" : n < 160 ? "clamp(20px,3.2vw,52px)" : n < 400 ? "clamp(17px,2.3vw,36px)" : "clamp(14px,1.6vw,24px)")}, t); }
+async function showGroup(stage, foot, prog, group, who) {
+  stage.replaceChildren(); let auto = 0, explicit = 0; const media = []; const says = [];
+  for (const it of group) {
+    const type = itemType(it), pl = it.getAttribute("placement") || "screen", val = it.textContent; const d = parseDur(it.getAttribute("duration")); if (d) explicit = Math.max(explicit, +d);
+    if (type === "text") { if (pl === "replic") says.push(val); else stage.append(txtEl(val)); auto = Math.max(auto, Math.min(15, Math.max(3, 2 + val.length * 0.06))); continue; }
+    if (!isRef(it)) { stage.append(txtEl("[" + type + " по ссылке: " + val + "]")); auto = Math.max(auto, 3); continue; }
+    if (mediaSize(CAT[type], val) == null) { stage.append(txtEl("⚠ нет файла «" + val + "»")); auto = Math.max(auto, 3); continue; }
+    const url = mediaUrl(CAT[type], val);
+    if (type === "image") { if (pl === "background") stage.prepend(h("div", {class: "bg", style: "background-image:url('" + url.replace(/'/g, "%27") + "')"})); else stage.append(h("img", {src: url})); auto = Math.max(auto, 5); }
+    else if (type === "audio") { const a = h("audio", {src: url}); media.push(a); stage.append(a); if (!group.some(x => x !== it && (itemType(x) !== "text" || (x.getAttribute("placement") || "screen") !== "replic") && itemType(x) !== "audio")) stage.append(h("div", {class: "note"}, "🎵")); }
+    else if (type === "video") { const v = h("video", {src: url, playsInline: true}); media.push(v); stage.append(v); }
+    else { stage.append(h("iframe", {src: url, style: "width:90%;height:90%;border:0;background:#fff;border-radius:8px"})); auto = Math.max(auto, 5); }
+  }
+  stage.classList.toggle("mix", !!stage.querySelector("img,video,iframe") && !!stage.querySelector(".txt"));
+  foot.querySelector(".who").textContent = says.length ? "Ведущий:" : who || ""; foot.querySelector(".say").textContent = says.join(" ") || foot.dataset.say || "";
+  const bar = prog.firstChild; bar.style.transition = "none"; bar.style.width = "0";
+  await until(fin => {
+    const secs = explicit || (media.length ? 0 : auto);
+    if (secs) { requestAnimationFrame(() => { bar.style.transition = "width " + secs + "s linear"; bar.style.width = "100%"; }); setTimeout(fin, secs * 1000); }
+    if (media.length && !explicit) { let left = media.length; media.forEach(m => { const end = () => { if (--left <= 0) fin(); }; m.addEventListener("ended", end); m.addEventListener("error", end);
+      m.addEventListener("timeupdate", () => { if (m.duration) { bar.style.transition = "none"; bar.style.width = m.currentTime / m.duration * 100 + "%"; } }); }); }
+    media.forEach(m => m.play().catch(() => {}));
+  });
+  media.forEach(m => m.pause());
+}
+async function playQuestion(q) {
+  playStop(); const gen = P.gen; const alive = () => gen === P.gen && P.on;
+  const theme = q.parentNode.parentNode; const type = q.getAttribute("type") || "simple";
+  const stage = h("div", {class: "pstage", onclick: () => { if (P.skip) P.skip(); }});
+  const foot = h("div", {class: "pfoot"}, h("span", {class: "who"}), h("span", {class: "say"}), h("span", {class: "hint"}, "Пробел или щелчок — дальше · Esc — к табло"));
+  const prog = h("div", {class: "pprog"}, h("i"));
+  ph().replaceChildren(playTop(h("button", {onclick: () => playQuestion(q)}, "↺ Заново")), stage, prog, foot);
+  const say = (who, t) => { foot.querySelector(".who").textContent = who; foot.querySelector(".say").textContent = t; foot.dataset.say = ""; };
+  const pause = ms => until(fin => { if (ms) setTimeout(fin, ms); });
+  // заставка: тема, цена, особый тип
+  const special = type === "simple" ? "" : (QTYPES[type] || type).split(" (")[0];
+  const secretTheme = (param(q, "theme") || {}).textContent;
+  stage.classList.remove("mix"); stage.replaceChildren(h("div", {class: "splash"}, (theme.getAttribute("name") || "") , h("small", {}, q.getAttribute("price") + (special ? " · вопрос: " + special.toLowerCase() : "") + (secretTheme ? " · тема секрета: " + secretTheme : ""))));
+  say("", getComments(q) ? "Комментарий ведущему: " + getComments(q) : ""); await pause(special ? 3000 : 1800); if (!alive()) return;
+  // вопрос
+  say("", "");
+  for (const g of groupsOf(kids(param(q, "question"), "item"))) { await showGroup(stage, foot, prog, g, ""); if (!alive()) return; }
+  const select = (param(q, "answerType") || {}).textContent === "select"; const right = kids(kid(q, "right"), "answer").map(a => a.textContent).filter(Boolean);
+  const opts = select ? kids(param(q, "answerOptions"), "param") : [];
+  const optBox = mark => h("div", {class: "popts"}, opts.map(o => h("div", {class: mark && right.includes(o.getAttribute("name")) ? "right" : ""}, h("b", {}, o.getAttribute("name") + ". "), kids(o, "item").map(i => itemType(i) === "text" ? i.textContent : ICON[itemType(i)] + " " + i.textContent).join(" "))));
+  if (select) stage.append(optBox(false));
+  prog.firstChild.style.transition = "none"; prog.firstChild.style.width = "0";
+  say("", type === "forAll" ? "Отвечают все игроки. Пробел — показать ответ." : "Игроки отвечают. Пробел — показать ответ."); await pause(0); if (!alive()) return;
+  // ответ
+  const wrong = kids(kid(q, "wrong"), "answer").map(a => a.textContent).filter(Boolean);
+  const ansText = select ? right.join(", ") : right.join(" / ");
+  const ansItems = kids(param(q, "answer"), "item");
+  foot.dataset.say = (ansText || "—") + (wrong.length ? "   (не принимать: " + wrong.join(", ") + ")" : "");
+  if (ansItems.length) { for (const g of groupsOf(ansItems)) { await showGroup(stage, foot, prog, g, "Ответ:"); if (!alive()) return; } }
+  else { stage.classList.remove("mix"); stage.replaceChildren(select ? optBox(true) : h("div", {class: "splash"}, ansText || "(ответ не задан)", h("small", {}, "правильный ответ"))); }
+  foot.querySelector(".who").textContent = "Ответ:"; foot.querySelector(".say").textContent = foot.dataset.say; foot.dataset.say = "";
+  foot.querySelector(".hint").textContent = P.single ? "Пробел — вернуться в редактор" : "Пробел — к табло";
+  await pause(0); if (!alive()) return;
+  P.played.add(q); if (P.single) playExit(); else playBoard();
+}
+function playKey(e) {
+  if (e.key === "Escape") { if (P.single || !P.skip && !ph().querySelector(".pstage")) playExit(); else { playStop(); playBoard(); } }
+  else if (e.key === " " || e.key === "Enter" || e.key === "ArrowRight") { if (P.skip) P.skip(); }
+  else return; e.preventDefault();
+}
+
+/* ---------- файл ---------- */
+function applyState(st) { S.path = st.path; S.media = st.media; S.limits = st.limits || S.limits; loadXml(st.xml); S.undo = []; S.redo = []; S.dirty = false; render(); }
+async function save(saveAs) {
+  const r = await busy("Сохраняю пакет…", () => api("save", {xml: serialize(), saveAs, suggest: root().getAttribute("name")}));
+  if (!r || r.cancelled) return;
+  const idx = selIdx(); S.path = r.path; loadXml(r.xml, idx); S.dirty = false; render(); toast("Сохранено: " + fmtSize(r.size));
+}
+async function guard() { return !S.dirty || await confirmBox("Есть несохранённые изменения. Продолжить без сохранения?", "Продолжить"); }
+$("bSave").onclick = () => save(false); $("bSaveAs").onclick = () => save(true);
+$("bOpen").onclick = async () => { if (await guard()) { const r = await busy("Открываю пакет…", () => api("open")); if (r && !r.cancelled) applyState(r); } };
+$("bNew").onclick = async () => { if (await guard()) applyState(await api("new")); };
+$("bUndo").onclick = () => undo(S.undo, S.redo); $("bRedo").onclick = () => undo(S.redo, S.undo);
+$("bPlay").onclick = () => playMode(); $("bMedia").onclick = mediaManager; $("bPkg").onclick = packageDialog; $("bCheck").onclick = checkDialog;
+bind($("pkgName"), () => S.doc ? root().getAttribute("name") : "", v => root().setAttribute("name", v), true);
+document.addEventListener("keydown", e => {
+  if (P.on) return playKey(e);
+  const typing = /INPUT|TEXTAREA|SELECT/.test(e.target.tagName);
+  if ((e.ctrlKey || e.metaKey) && e.code === "KeyS") { e.preventDefault(); save(e.shiftKey); }
+  else if ((e.ctrlKey || e.metaKey) && e.code === "KeyZ" && !typing) { e.preventDefault(); e.shiftKey ? undo(S.redo, S.undo) : undo(S.undo, S.redo); }
+  else if (e.key === "Escape") { if (modalClose) modalClose(); else if (S.q) { S.q = null; renderBoard(); renderPanel(); } }
+  else if (e.key === "Delete" && !typing && S.q && !modalClose) mutate(() => { S.q.remove(); S.q = null; });
+});
+document.addEventListener("mousemove", e => { if ((dragQ || dragT) && !e.buttons) { dragQ = dragT = null; document.body.classList.remove("dragging", "dragging-theme"); } });
+window.addEventListener("beforeunload", e => { if (S.dirty) { e.preventDefault(); e.returnValue = ""; } });
+setInterval(() => api("ping").catch(() => {}), 20000);
+fetch(BASE + "api/state").then(r => r.json()).then(st => { S.doc = new DOMParser().parseFromString("<x/>", "application/xml"); applyState(st); }).catch(e => toast(e.message, true));
+</script>
+</body>
+</html>
