@@ -31,7 +31,11 @@ function Install-Package($pkg, $dir, $pattern) {
     } else {
       Invoke-WebRequest -UseBasicParsing -Uri $pkg.Url -OutFile $zip
     }
-    if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $pkg.Hash) { throw "контрольная сумма скачанного файла не совпала" }
+    # не Get-FileHash: при запуске из PowerShell 7 старый PowerShell его не находит
+    $sha = [Security.Cryptography.SHA256]::Create()
+    $stream = [IO.File]::OpenRead($zip)
+    try { $hash = [BitConverter]::ToString($sha.ComputeHash($stream)) -replace "-", "" } finally { $stream.Dispose(); $sha.Dispose() }
+    if ($hash -ne $pkg.Hash) { throw "контрольная сумма скачанного файла не совпала" }
     Write-Host "Распаковываю..."
     if (Test-Path -LiteralPath $new) { Remove-Item -LiteralPath $new -Recurse -Force }
     [void][IO.Directory]::CreateDirectory($new)
